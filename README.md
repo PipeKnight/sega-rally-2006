@@ -21,7 +21,7 @@ The default data folder is SegaRally2006RecompData next to the executable. Use -
 
 On the Japanese DVD, select Yes with Left and Circle to create system data on a new card. Press Start to accept the default player name. Format only a new, empty card. After the title screen, move right to Arcade and press Cross to choose Series 1, the Impreza and automatic transmission.
 
-Easy Setup runs the opening sequence on a temporary memory card to cache VU1 programs. Builds from the main branch after v0.1.0 also compile supported VU0 programs on your machine. Setup may take longer the first time. If the optional compilation fails, setup keeps the previous executable and reports a warning. The warm-up script is enabled only for the tested disc revision. A different revision still goes through normal disc inspection and live compilation. No ISO checksum is required. If the boot program changes, setup allocates a separate build directory. Repacked resources alone do not require a different runner.
+Easy Setup runs the opening sequence on a temporary memory card to cache VU1 programs. Starting with v0.1.1, setup also compiles supported VU0 programs on your machine. Setup may take longer the first time. If the optional compilation fails, setup keeps the previous executable and reports a warning. The warm-up script is enabled only for the tested disc revision. A different revision still goes through normal disc inspection and live compilation. No ISO checksum is required. If the boot program changes, setup allocates a separate build directory. Repacked resources alone do not require a different runner.
 
 ## Controls and display
 

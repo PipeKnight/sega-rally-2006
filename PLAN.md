@@ -37,7 +37,7 @@ Arcade Series 1, African Round, finished in 14th place in 1:22.256. The European
 
 In Time Attack, European Round stage 002 recorded 1:35.328 with the automatic Subaru Impreza. The result screen alone left the card unchanged. A replay of the last seconds from a local checkpoint reproduced that time. Confirm the player name, select Exit and wait for the main menu. The private card received 408 page writes. On a fresh boot with no checkpoint, the stage information panel displayed 1:35.328. No ghost was loaded for this test.
 
-## Development build after v0.1.0
+## Changes in v0.1.1
 
 Windows Easy Setup started with an empty EE/VU cache and the existing compiler and native build directories. The warm-up used a temporary card. It compiled 41 VU0 programs and cached 34 VU1 programs. The 2x direct launch ran for 600 fields in a new process. The local recordings and resulting executable stay on the player's PC. Other disc revisions skip automated input and retain live compilation.
 
