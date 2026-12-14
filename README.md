@@ -6,6 +6,12 @@ This launcher builds a native executable from your own PlayStation 2 DVD image u
 
 See the [acceptance checklist](PLAN.md) for what has actually been tested. Identification checks SYSTEM.CNF, a PS2 executable and the game files. A recognized serial alone does not establish playability.
 
+## Steering wheel and pedals
+
+Choose **Wheel and pedals** under Controller layout or launch with
+`--controller-layout wheel`. Press **F6** in windowed mode and follow the title bar.
+See the [calibration guide](docs/wheel.md) for separate USB pedals, shared axes and testing.
+
 ## Windows
 
 Use the portable EXE or the Easy Setup ZIP in RecompLauncher. First setup downloads build tools and compiles locally. Use a writable directory and keep it when updating.

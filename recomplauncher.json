@@ -163,7 +163,8 @@
           "label": "Racing triggers",
           "args": [
             "--controller-layout",
-            "racing-triggers"
+            "racing-triggers",
+            "wheel"
           ]
         }
       ]
