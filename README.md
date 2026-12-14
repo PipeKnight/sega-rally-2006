@@ -17,6 +17,12 @@ Use the portable EXE or the Easy Setup ZIP in RecompLauncher. First setup downlo
 
 The default data folder is SegaRally2006RecompData next to the executable. Use --data-dir to choose a different location. Back up the .ps2 files before moving your saves. Use the same data and setup directories for preparation and play.
 
+## First race
+
+On the Japanese DVD, select Yes with Left and Circle to create system data on a new card. Press Start to accept the default player name. Format only a new, empty card. After the title screen, move right to Arcade and press Cross to choose Series 1, the Impreza and automatic transmission.
+
+Easy Setup can run the opening sequence on a disposable memory card to cache VU1 programs. The warm-up script is enabled only for the tested disc revision. A different revision still goes through normal disc inspection and live compilation. No ISO checksum is required. If the boot program changes, setup allocates a separate build directory. Repacked resources alone do not require a different runner.
+
 ## Controls and display
 
 Classic is the default. The optional --controller-layout racing-triggers maps RT to Cross and LT to Square with analog pressure on compatible controllers. Both face buttons remain available. Game settings determine whether these actions control throttle and brakes. Use --widescreen to request a 16:9 picture or --window-size 3840x2160 to change the output size independently of rendering resolution.

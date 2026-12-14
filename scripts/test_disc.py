@@ -43,6 +43,17 @@ class Identification(unittest.TestCase):
                 self.assertEqual(identity["version"], "1.07")
                 self.assertEqual(identity["video"], "PAL" if serial.startswith("SLES") else "NTSC")
 
+    def test_repack_with_changed_resources_and_sector_order(self):
+        serial = sorted(disc.RETAIL_SERIALS)[0]
+        image = Image(serial)
+        identity, elf = disc.inspect(image)
+        for name in reversed(disc.ARCHIVES):
+            del image.entries[name]
+        image.add("EXTRA.DAT", b"additional data")
+        for name in reversed(disc.ARCHIVES):
+            image.add(name, b"changed resources")
+        self.assertEqual(disc.inspect(image), (identity, elf))
+
     def test_wrong_game(self):
         with self.assertRaises(ValueError):
             disc.inspect(Image("SLUS-00000"))

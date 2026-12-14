@@ -18,7 +18,7 @@ def run_bounded(command, work, env, log):
         creationflags=subprocess.CREATE_NO_WINDOW if windows else 0,
     ) as process:
         try:
-            status = process.wait(timeout=480)
+            status = process.wait(timeout=900)
         except subprocess.TimeoutExpired:
             if windows:
                 subprocess.run(
@@ -36,7 +36,19 @@ def run_bounded(command, work, env, log):
             raise subprocess.CalledProcessError(status, command[0])
 
 
-SETUP_INPUT = {}
+# The Japanese system-data prompts accept Circle. Arcade accepts Cross.
+# This sequence is only a cache primer. Disc acceptance is independent of it.
+SETUP_INPUT = {
+    ("SLPM-66212", "1.00"): (11200, "--ntsc", (
+        "630:left:12", "850:circle:12", "1650:start:12", "2150:circle:12",
+        "2420:left:12", "2640:circle:12", "2900:left:12", "3090:circle:12",
+        "3650:circle:12", "4060:start:12", "4350:start:12", "4600:circle:12",
+        "4900:circle:12", "5300:circle:12", "5630:circle:12", "5980:circle:12",
+        "6280:circle:12", "6640:circle:12", "6850:start:12", "7400:right:10",
+        "7710:cross:12", "8150:cross:12", "8600:cross:12", "9100:cross:12",
+        "9500:cross:12", "10050:cross:12", "10550:cross:12",
+    )),
+}
 
 
 def warm(args):
@@ -73,7 +85,8 @@ def warm(args):
         # Navigate with an empty profile in a disposable guest. All game data comes from the DVD.
         limit, mode, presses = SETUP_INPUT[args.serial, args.version]
         command = [str(args.runner), "--disc", str(args.disc), "--game-dir", directory,
-                   "--no-record", mode, "--frames", str(limit)]
+                   "--no-record", "--memcard", str(work / "temporary.ps2"),
+                   mode, "--frames", str(limit)]
         for press in presses:
             command.extend(("--press", press))
         run_bounded(command, work, env, log)
