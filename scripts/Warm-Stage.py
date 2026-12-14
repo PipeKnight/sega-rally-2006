@@ -1,0 +1,118 @@
+"""Prepare local EE and VU1 caches from the player's SR06 disc."""
+
+import argparse
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def run_bounded(command, work, env, log):
+    windows = os.name == "nt"
+    with log.open("wb") as output, subprocess.Popen(
+        command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=output,
+        stderr=subprocess.STDOUT, start_new_session=not windows,
+        creationflags=subprocess.CREATE_NO_WINDOW if windows else 0,
+    ) as process:
+        try:
+            status = process.wait(timeout=480)
+        except subprocess.TimeoutExpired:
+            if windows:
+                subprocess.run(
+                    [str(Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"),
+                     "/PID", str(process.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=subprocess.CREATE_NO_WINDOW, check=False,
+                )
+                if process.poll() is None:
+                    process.kill()
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+            raise
+        if status:
+            raise subprocess.CalledProcessError(status, command[0])
+
+
+SETUP_INPUT = {}
+
+
+def warm(args):
+    if (args.serial, args.version) not in SETUP_INPUT:
+        return
+    cache = args.cache
+    marker = cache / f".easy-setup-opening-v1-{args.version}"
+    if marker.is_file():
+        files = marker.read_text(encoding="ascii").splitlines()
+        types = {file.partition("/")[0] for file in files}
+        if "vu" in types and all(
+            re.fullmatch(r"(ee|vu)/[0-9a-f]{8}-[A-Za-z0-9_.-]+", file)
+            and (cache / file).is_file() for file in files
+        ):
+            return
+
+    if args.progress:
+        print("progress 0.90 Preparing opening code caches", flush=True)
+    cache.mkdir(parents=True, exist_ok=True)
+    log = cache / "easy-setup-warmup.log"
+    with tempfile.TemporaryDirectory(prefix="warmup-", dir=cache) as directory:
+        work = Path(directory)
+        env = {name: value for name, value in os.environ.items()
+               if not name.upper().startswith(("PS2_", "SDL_"))}
+        env.update(
+            PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
+            PS2_EE_CXX=str(args.compiler), PS2_VU_CXX=str(args.compiler),
+            PS2_EE_LIVE_BG="0", PS2_EE_LIVE_QUICK="off",
+            PS2_EE_LIVE_REPEATED_INTERPRET="1",
+            PS2_VU_LIVE_DRAIN="1",
+            PS2_LANGUAGE="1", PS2_THREADS="1", TEMP=directory, TMP=directory, TMPDIR=directory,
+        )
+
+        # Navigate with an empty profile in a disposable guest. All game data comes from the DVD.
+        limit, mode, presses = SETUP_INPUT[args.serial, args.version]
+        command = [str(args.runner), "--disc", str(args.disc), "--game-dir", directory,
+                   "--no-record", mode, "--frames", str(limit)]
+        for press in presses:
+            command.extend(("--press", press))
+        run_bounded(command, work, env, log)
+        suffix = ".dll" if os.name == "nt" else ".so"
+        libraries = {kind: sorted((work / kind).glob(f"????????-*{suffix}")) for kind in ("ee", "vu")}
+        output = log.read_text(encoding="utf-8", errors="replace")
+        if (not libraries["vu"]
+                or f"stopped after {limit} frames" not in output):
+            raise OSError("The setup run did not produce a complete VU cache.")
+
+        written = []
+        for kind, generated in libraries.items():
+            destination = cache / kind
+            destination.mkdir(exist_ok=True)
+            # EE whole-window markers prevent another whole-window build for the same overlay.
+            if kind == "ee":
+                generated += sorted((work / kind).glob("????????-whole-*.mark"))
+            for file in generated:
+                target = destination / file.name
+                if not target.is_file():
+                    file.replace(target)
+                written.append(target.relative_to(cache).as_posix())
+        complete = work / marker.name
+        complete.write_text("\n".join(written) + "\n", encoding="ascii")
+        complete.replace(marker)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for path in ("disc", "runner", "compiler", "cache"):
+        parser.add_argument("--" + path, required=True, type=lambda value: Path(value).resolve())
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--progress", action="store_true")
+    try:
+        warm(parser.parse_args())
+    except (OSError, UnicodeError, subprocess.SubprocessError) as error:
+        print(f"SR06 warm-up did not finish. Live compilation remains available. {error}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
