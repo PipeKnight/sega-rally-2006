@@ -56,10 +56,18 @@ temporary profile. This test does not measure real hardware latency or force fee
 
 ## Optional force feedback (source builds)
 
-Sega Rally 2006 (SLPM-66212) recognized the virtual wheel. A 1,200-frame Windows
-boot trace captured nine commands. The startup sweep requested +118 and -121
-before stopping. All nine commands were blocked. No driving force has been
-verified yet.
+Sega Rally 2006 (SLPM-66212) recognized the virtual wheel. A Windows test
+runner changed the steering report every 600 ms. The first 7,180 frames
+reached the menus and contained only nine blocked startup commands.
+An 11,800-frame trace reached the race and recorded 119 additional commands.
+In one cycle the wheel sample moved from 511 to 401. The game requested
+-121, then returned to +1. A move from 401 to 621 requested +118 and
+returned to +1. Common command times were 12 and 84 ms after each change
+on the emulated USB clock. Sampling only after 100 ms misses these pulses.
+
+The car was stationary at frame 10,600. These results establish a response
+to steering changes. Road effects, USB pedal response, physical direction
+and actual motor timing still need separate tests.
 
 The normal wheel layout
 still works without USB emulation. No force is sent by default. This is a first
