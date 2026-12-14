@@ -21,7 +21,8 @@ class OpeningCache(unittest.TestCase):
         self.base = Path(temp.name)
         serial, version = next(iter(stage.SETUP_INPUT))
         self.args = SimpleNamespace(cache=self.base / "cache", serial=serial, version=version,
-                                    compiler="compiler", runner="runner", disc="my disc.iso", progress=False)
+                                    compiler="compiler", runner=self.base / "runner", disc="my disc.iso", progress=False)
+        self.args.runner.write_bytes(b"runner")
         self.suffix = ".dll" if os.name == "nt" else ".so"
 
     def compile(self, command, work, env, log):
@@ -31,6 +32,7 @@ class OpeningCache(unittest.TestCase):
         self.assertFalse(card.exists())
         self.assertNotIn("PS2_PAD_SCRIPT", env)
         self.assertNotIn("PS2_AUDIO_DUMP", env)
+        self.assertEqual(Path(env["PS2_VU0_RECORD"]), work / "vu0")
         card.write_bytes(b"throwaway profile")
         cache = Path(env["PS2_VU_LIVE"])
         self.assertEqual(cache.parent, work)
@@ -49,6 +51,52 @@ class OpeningCache(unittest.TestCase):
                 next((self.args.cache / "vu").glob("*" + self.suffix)).unlink()
                 stage.warm(self.args)
                 self.assertEqual(run.call_count, 2)
+
+    def test_vu0_build_is_slot_local_and_recovers_failed_link(self):
+        backend = self.base / "native backend"
+        build = backend / "build" / "native-example"
+        build.mkdir(parents=True)
+        runner = build / "ps2run"
+        runner.write_bytes(b"working")
+        tool = backend / "build" / "tools" / ("vurecomp.exe" if os.name == "nt" else "vurecomp")
+        tool.parent.mkdir()
+        tool.touch()
+        generated = backend / "generated" / "example"
+        generated.mkdir(parents=True)
+        (generated / "vu1_table.cpp").touch()
+        work = self.base / "work"
+        (work / "vu0").mkdir(parents=True)
+
+        def fail_link(command, cwd, env, log):
+            if command[0] == str(tool):
+                self.assertEqual(command[1:], ["-", str(generated), "--vu0-dir", str(work / "vu0")])
+                return
+            self.assertIn(str(build), command)
+            runner.write_bytes(b"broken")
+            raise OSError("link failed")
+
+        with patch.object(stage, "run_bounded", side_effect=fail_link) as run:
+            stage.compile_vu0(runner, work, {}, self.args.cache)
+            run.assert_not_called()
+            (work / "vu0" / "entry.bin").touch()
+            with self.assertRaisesRegex(OSError, "link failed"):
+                stage.compile_vu0(runner, work, {}, self.args.cache)
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(runner.read_bytes(), b"working")
+
+    def test_rebuilt_runner_refreshes_cache_without_replacing_existing_vector_code(self):
+        def prepared(command, work, env, log):
+            self.compile(command, work, env, log)
+            with log.open("a", encoding="ascii") as output:
+                output.write("\n[vu] compiled in: 0 VU1 programs, 12 VU0 programs\n")
+
+        with patch.object(stage, "run_bounded", side_effect=prepared) as run:
+            with patch.object(stage, "compile_vu0") as translate:
+                stage.warm(self.args)
+                self.args.runner.write_bytes(b"new local build")
+                stage.warm(self.args)
+                self.assertEqual(run.call_count, 2)
+                translate.assert_not_called()
 
     def test_unknown_revision_skips_automated_input(self):
         self.args.version = "7.93"

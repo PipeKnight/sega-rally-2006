@@ -1,0 +1,35 @@
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -250,6 +250,8 @@
+ // where the GIF scan does not see it (REGLIST, PATH1 on the vector thread) then keeps the FIFO reading as full (download_left).
+ struct ShadowDownload {
+     bool active = false;
++    bool prefetched = false;
++    std::uint8_t depth[48]{};
+     std::uint32_t w = 0, h = 0, psm = 0;
+     std::uint64_t qwords = 0;  // the rectangle's size, a last part-filled quadword counted
+     std::uint32_t reads = 0;   // read_image calls since (PS2_TRACE_DOWNLOADS)
+@@ -1545,6 +1547,23 @@
+     const std::uint32_t kind = static_cast<std::uint32_t>(key.buf >> 24) & 0x3Fu;
+     if ((kind == PSMZ32 || kind == PSMZ16 || kind == PSMZ16S) && trip::arm(key, data, qwords)) return;
+     trip::touch(data, bytes);  // a download into memory a depth trip still holds: that one is made right first
++    // Sega Rally drains a 4x4 Z24 rectangle in three FIFO reads. Synchronize once
++    // for the current transfer and leave the guest's FIFO accounting per read.
++    // TRXDIR and reset both clear the staging buffer, even for the same rectangle.
++    auto &d = g_shadow_download;
++    if (d.active && d.psm == PSMZ24 && kind == PSMZ24 && d.w == 4 && d.h == 4 &&
++        qwords && qwords <= 3 && key.offset <= sizeof d.depth - bytes &&
++        (d.prefetched || (key.offset == 0 && qwords < 3))) {
++        if (!d.prefetched) {
++            const std::uint32_t seen = g_downloads.load();
++            const auto target = reinterpret_cast<std::uintptr_t>(d.depth);
++            queue::post(queue::kDownload, 3, 0, &target, sizeof target);
++            while (g_downloads.load() == seen) queue::wait(g_downloads, seen, queue::Wait::Download);
++            d.prefetched = true;
++        }
++        std::memcpy(data, d.depth + key.offset, bytes);
++        return;
++    }
+     // A depth buffer is always read as it is now: a game that reads its depth and writes it back (Digital Devil Saga does it in
+     // every frame) would otherwise put the depth of the frame before back and draw against it (lights that are tested against
+     // the ceiling go missing while the camera moves).

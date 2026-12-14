@@ -1,8 +1,9 @@
-"""Prepare local EE and VU1 caches from the player's SR06 disc."""
+"""Prepare local EE, VU0 and VU1 caches from the player's SR06 disc."""
 
 import argparse
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -51,15 +52,54 @@ SETUP_INPUT = {
 }
 
 
+def compile_vu0(runner, work, env, cache):
+    """Compile only VU0 entries recorded during this isolated setup run."""
+    recordings = work / "vu0"
+    if not any(recordings.glob("*.bin")):
+        return
+    build = runner.parent
+    backend = build.parent.parent
+    if not build.name.startswith("native-") or build.parent.name != "build":
+        raise OSError("Unrecognized native build directory")
+    generated = backend / "generated" / build.name[len("native-"):]
+    tool = backend / "build" / "tools" / ("vurecomp.exe" if os.name == "nt" else "vurecomp")
+    if not generated.is_dir() or not tool.is_file():
+        raise OSError("Missing local vector compiler or generated sources")
+    run_bounded([str(tool), "-", str(generated), "--vu0-dir", str(recordings)],
+                work, env, cache / "vu0-translate.log")
+    if not (generated / "vu1_table.cpp").is_file():
+        raise OSError("Missing generated vector table")
+
+    # Reconfigure the source glob and relink this slot only. Keep the existing
+    # runner usable if compilation or linking fails.
+    backup = build / (runner.name + ".before-vu0")
+    shutil.copy2(runner, backup)
+    try:
+        run_bounded(["cmake", "--build", str(build), "--target", "ps2run", "--parallel", "3"],
+                    work, env, cache / "vu0-build.log")
+        if not runner.is_file() or not runner.stat().st_size:
+            raise OSError("Missing runner after VU0 build")
+    except BaseException:
+        backup.replace(runner)
+        raise
+    backup.unlink()
+
+
+def runner_stamp(runner):
+    info = runner.stat()
+    return f"runner {info.st_size} {info.st_mtime_ns}"
+
+
 def warm(args):
     if (args.serial, args.version) not in SETUP_INPUT:
         return
     cache = args.cache
-    marker = cache / f".easy-setup-opening-v1-{args.version}"
+    marker = cache / f".easy-setup-opening-v2-{args.version}"
     if marker.is_file():
         files = marker.read_text(encoding="ascii").splitlines()
+        same_build = bool(files) and files.pop(0) == runner_stamp(args.runner)
         types = {file.partition("/")[0] for file in files}
-        if "vu" in types and all(
+        if same_build and "vu" in types and all(
             re.fullmatch(r"(ee|vu)/[0-9a-f]{8}-[A-Za-z0-9_.-]+", file)
             and (cache / file).is_file() for file in files
         ):
@@ -73,7 +113,9 @@ def warm(args):
         work = Path(directory)
         env = {name: value for name, value in os.environ.items()
                if not name.upper().startswith(("PS2_", "SDL_"))}
+        (work / "vu0").mkdir()
         env.update(
+            PS2_VU0_RECORD=str(work / "vu0"),
             PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
             PS2_EE_CXX=str(args.compiler), PS2_VU_CXX=str(args.compiler),
             PS2_EE_LIVE_BG="0", PS2_EE_LIVE_QUICK="off",
@@ -109,6 +151,12 @@ def warm(args):
                 if not target.is_file():
                     file.replace(target)
                 written.append(target.relative_to(cache).as_posix())
+        # A rebuilt cache or another player profile can share a compiled runner.
+        # Only unknown entries are recorded, so replacing its table would lose
+        # all previously compiled programs.
+        if not re.search(r"compiled in: \d+ VU1 programs, [1-9]\d* VU0 programs", output):
+            compile_vu0(args.runner, work, env, cache)
+        written.insert(0, runner_stamp(args.runner))
         complete = work / marker.name
         complete.write_text("\n".join(written) + "\n", encoding="ascii")
         complete.replace(marker)
