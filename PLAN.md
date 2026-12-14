@@ -8,7 +8,7 @@
 - [x] Test partial pressure, full pressure, release and simultaneous digital input in the pad backend.
 - [x] Verify acceleration and braking with virtual SDL triggers and scripted classic Cross/Square input.
 - [x] Finish a race and check persistent progress on a separate cold boot using the memory card.
-- [x] Test first play after preparation at 1x and 2x and repeat 1x with a real audio device.
+- [x] Test first play after preparation at 1x and 2x and repeat both with a real audio device.
 - [x] Verify Windows EXE and Easy Setup ZIP equivalence and check the Linux packaging workflow.
 - [x] Run both v0.1.0 Linux packages under Ubuntu 24.04 WSL2 and inspect the local disc.
 - [x] Publish [v0.1.0](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.0) and submit it to RecompLauncher. The form acknowledged receipt on 14 December 2026. Catalog approval is separate.
@@ -45,13 +45,14 @@ The graphics thread now fetches a 4 by 4 PSMZ24 transfer once for its three FIFO
 
 ### Windows timing on 14 December 2026
 
-Host with Core i7-12700, GeForce RTX 4070, Direct3D 12 and a 48 kHz stereo WASAPI device. The normal sound stretcher was enabled. Each short run started a new process from the same in-race checkpoint, with the prepared cache and a scripted virtual controller. Frame capture was off during timing. All three runs had zero audio underruns, zero dropped samples and no interval above 50 ms.
+Host with Core i7-12700, GeForce RTX 4070, Direct3D 12 and a 48 kHz stereo WASAPI device. The normal sound stretcher was enabled. Each short run started a new process from the same in-race checkpoint, with the prepared cache and a scripted virtual controller. Frame capture was off during timing. All four runs had zero audio underruns and zero dropped samples. One interval on the 2x repeat exceeded 50 ms at refresh 6800. No other interval exceeded 50 ms.
 
 | Render scale | Wall seconds for 12 s of audio | p95 ms | Max ms |
 | --- | ---: | ---: | ---: |
 | 1x | 12.03 | 18.05 | 23.39 |
 | 2x | 11.91 | 16.73 | 21.71 |
 | 1x repeat | 12.80 | 20.80 | 23.37 |
+| 2x repeat | 12.12 | 17.64 | 64.90 |
 
 The full 1x Arcade run started from boot. Across refreshes 4900 through 9750, the runner averaged 56.17 refreshes/s with a p95 of 20.43 ms and p99 of 21.82 ms. One interval exceeded 50 ms. It took 92.55 ms at refresh 9179 with an 85.3 ms present wait. No audio underrun was reported during the stage. The result screen showed 14th and 1:22.256 again. The process produced 190.19 seconds of sound in 195.69 seconds. Its sole underrun was 0.02 seconds at refresh 11401 immediately after the post-race diagnostic snapshot. No samples were dropped. The engine, music and English co-driver were audible.
 
@@ -66,3 +67,5 @@ python scripts/race_metrics.py frames.csv runner.log --first 4900 --last 9750
 ```
 
 The audio summary covers the entire process. Check the reported underrun frames against menu transitions and diagnostic captures before attributing a dropout to racing.
+
+The [development packaging check](https://github.com/PipeKnight/sega-rally-2006/actions/runs/49321868573) passed on Windows and Linux and generated provenance attestations. The submitted v0.1.0 downloads remain unchanged.
