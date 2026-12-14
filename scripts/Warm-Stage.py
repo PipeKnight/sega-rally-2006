@@ -121,7 +121,10 @@ def warm(args):
             PS2_EE_LIVE_BG="0", PS2_EE_LIVE_QUICK="off",
             PS2_EE_LIVE_REPEATED_INTERPRET="1",
             PS2_VU_LIVE_DRAIN="1",
-            PS2_LANGUAGE="1", PS2_THREADS="1", TEMP=directory, TMP=directory, TMPDIR=directory,
+            # The pinned threaded headless runner calls std::_Exit before the
+            # VU drain. Use its normal return path during setup so the worker
+            # releases its log and finishes linking before temporary cleanup.
+            PS2_LANGUAGE="1", PS2_THREADS="0", TEMP=directory, TMP=directory, TMPDIR=directory,
         )
 
         # Navigate with an empty profile in a disposable guest. All game data comes from the DVD.
