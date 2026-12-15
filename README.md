@@ -1,5 +1,9 @@
 # Sega Rally 2006 Recomp
 
+## Unreleased changes
+
+The audio player can slow down sooner when a frame blocks sound production. It shortens the search for matching audio samples when the buffer is nearly empty and reduces the extra latency after a stall. This helps with brief interruptions. A long graphics or disk stall can still cause silence.
+
 ## Changes in v0.1.3
 
 Auto Scale starts at 2x and can switch to 1x during play. The renderer prepares the 1x shaders at startup to reduce pauses. The F1 menu applies the final resolution choice when you finish adjusting it. Windows tries Vulkan first and falls back to Direct3D 12 when available.
