@@ -119,6 +119,13 @@
           "args": []
         },
         {
+          "label": "Auto (2x to 1x)",
+          "args": [
+            "--render-scale",
+            "auto"
+          ]
+        },
+        {
           "label": "Native PS2 (1x)",
           "args": [
             "--render-scale",
@@ -144,6 +151,34 @@
           "args": [
             "--render-scale",
             "4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vsync",
+      "label": "VSync",
+      "in": "args",
+      "choices": [
+        {
+          "label": "Auto",
+          "args": [
+            "--vsync",
+            "auto"
+          ]
+        },
+        {
+          "label": "On",
+          "args": [
+            "--vsync",
+            "on"
+          ]
+        },
+        {
+          "label": "Off",
+          "args": [
+            "--vsync",
+            "off"
           ]
         }
       ]

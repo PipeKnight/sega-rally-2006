@@ -69,3 +69,35 @@ python scripts/race_metrics.py frames.csv runner.log --first 4900 --last 9750
 The audio summary covers the entire process. Check the reported underrun frames against menu transitions and diagnostic captures before attributing a dropout to racing.
 
 The [development packaging check](https://github.com/PipeKnight/sega-rally-2006/actions/runs/49321868573) passed on Windows and Linux and generated provenance attestations. The submitted v0.1.0 downloads remain unchanged.
+
+## Auto scale checkpoint on 15 December 2026
+
+A local Direct3D 12 test runner on an RTX 4070 replayed the same virtual trigger inputs from an Arcade checkpoint. The measurements cover refreshes 6502 through 7219 inclusive. The test runner included the scale changes and used the existing local build without the later window-size and viewport logging patch. No memory card was mounted.
+
+| Mode | Refreshes/s | p95 ms | Maximum ms | Audio underruns |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed 1x baseline | 60.19 | 16.69 | 22.82 | 0 |
+| Fixed 2x baseline | 54.54 | 22.07 | 25.25 | 0 |
+| First Auto prototype | 49.90 | 20.11 | 1515.51 | 1 |
+| Precompiled Auto | 57.67 | 20.45 | 41.31 | 0 |
+| Precompiled Auto repeat | 57.31 | 20.02 | 39.35 | 0 |
+| Fixed 2x control with slow disc read | 49.02 | 23.07 | 609.36 | 1 |
+
+The original switch compiled nine shaders in 1474 ms. Both revised sessions logged reuse of native programs and a switch to 1x. The fixed 2x control recorded a 590 ms read of 16 sectors at frame 6811. Keep that outlier separate from shader compilation. This short run cannot establish the cause of the Windows v0.1.1 player report or predict performance on the player's PC. Check the full stage, loading screens, HUD, other adapters and the packaged build before closing the report.
+
+### Arcade and player report follow-up
+
+The Windows v0.1.1 report started at 3x from keys.ini. F1 selected 2x, 1x, 4x, 3x, 4x, 1x, 4x and 1x in one visit. The first three shader compilations took 2592, 1384 and 2997 ms. The two audio underrun notices appeared just after the two menu visits. The log lacks frame timing during racing. Only the final scale is now applied on menu close. The first selection of an uncached manual scale can still cause a compilation delay.
+
+The full Arcade script requires a copy of the formatted QA card. Reject the empty-card test that stayed at the system data prompt with a median of 159 shapes. The checkpoint-only run ended in retirement. For this route, use `python scripts/race_metrics.py frames.csv runner.log --first 4900 --last 9750 --min-median-shapes 1000` to catch the prompt, then check the result screen. The shape threshold is specific to this route and cannot prove completion.
+
+The two runs from boot used identical inputs, separate copies of the test card, automatic scale and the same test runner as above. Both reached 14th in African Round with 1:22.256, reused the prepared shaders and switched once to 1x. The table covers 4851 refreshes per run. Audio covers the entire process.
+
+| Presentation | Refreshes/s | p95 ms | Maximum ms | Whole-session audio |
+| --- | ---: | ---: | ---: | --- |
+| Mailbox (default) | 55.83 | 21.22 | 106.84 | One 0.03 s gap at frame 5984 |
+| Immediate (VSync off) | 54.76 | 21.58 | 34.94 | One 7.47 s gap before racing at frame 2848 |
+
+The Mailbox run logged 95.6 ms in presentation near frame 5984. Immediate logged 7591.2 ms in presentation before the stage. One run per mode cannot establish a faster default. Retain the default, keep the performance report open and request a repeat on the reporting PC with a fixed 1x scale.
+
+A separate test build opened F1 at refresh 6550, sent the eight scale steps and asserted the active scale stayed at 3x before closing. The log showed a single applied value and one switch to 1x. The final manual switch still compiled shaders for 1422 ms and produced one 1479.63 ms interval. Auto avoids that compilation for its own fallback by preparing 1x up front. Keep the report open.

@@ -24,7 +24,7 @@ internal static class SegaRally2006Recomp
         "SegaRally2006Recomp.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
         "              [--prepare | --inspect-disc | --direct]\n" +
         "              [--fullscreen | --windowed] [--widescreen]\n" +
-        "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4]\n" +
+        "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto] [--vsync auto|on|off]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
         "              [--frame-limit N] [--headless] [--no-save]\n\n" +
         "Choose a retail PlayStation 2 ISO. The launcher builds the runner locally.\n" +
@@ -75,6 +75,12 @@ internal static class SegaRally2006Recomp
                 case "--no-save": options.Add("-NoSave"); break;
                 case "--headless": options.Add("-Headless"); break;
                 case "--frame-limit": AddOption(options, "-FrameLimit", Value(args, ref i)); break;
+                case "--vsync":
+                    string sync = Value(args, ref i).ToLowerInvariant();
+                    if (sync != "auto" && sync != "on" && sync != "off")
+                        throw new ArgumentException("VSync must be auto, on or off.");
+                    AddOption(options, "-VSync", sync);
+                    break;
                 case "--render-scale": AddOption(options, "-RenderScale", Value(args, ref i)); break;
                 case "--controller-layout":
                     string layout = Value(args, ref i);

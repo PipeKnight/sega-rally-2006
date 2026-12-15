@@ -19,6 +19,20 @@ class RaceMetricsTests(unittest.TestCase):
         self.assertEqual(report["range"]["p95_ms"], 30)
         self.assertEqual(report["whole_session_audio"]["reported_frames"], [5])
 
+    def test_reject_menu_trace_when_driving_is_required(self):
+        with self.assertRaisesRegex(ValueError, "memory card"):
+            summarize(self.frames([2, 3, 4]), self.log, min_median_shapes=1000)
+
+    def test_session_diagnostics(self):
+        log = self.log + ("\n[gpu] Auto scale prepared native programs\n"
+                          "[gpu] Auto scale reused native programs\n"
+                          "[gpu] resolution scale switched to 1x\n"
+                          "[hitch] disc read of 16 sectors at sector 123 (0.0 MB) took 590.0 ms\n")
+        session = summarize(self.frames([2, 3]), log)["session_diagnostics"]
+        self.assertTrue(session["auto_prepared"] and session["auto_reused"])
+        self.assertEqual(session["switches"], ["1x"])
+        self.assertEqual(session["logged_disc_waits_ms"], [590.0])
+
     def test_missing_evidence_is_not_a_pass(self):
         for numbers, log in [([2, 4], self.log), ([2, 3], self.log),
                              ([2, 3, 4], ""), ([2, 3, 4], self.log * 2)]:
