@@ -135,7 +135,7 @@ diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
 +static bool compile_pipelines(std::uint32_t scale);
 +
 +// Keep the fallback programs on the same device and pipeline layout.
-+// Only Auto pays the additional compilation cost at initialization.
++// Prepare the first return to 1x for both Auto and manual menu changes.
 +struct NativePrograms {
 +    WGPUComputePipeline plain[kPipelines]{};
 +    WGPUComputePipeline mip{}, strips{}, strips_mip{};
@@ -170,7 +170,7 @@ diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
  
 -    if (!compile_pipelines()) return false;
 +    native_programs.clear();
-+    if (g_scale == 2 && os::env("PS2_AUTO_SCALE") == "1" &&
++    if (g_scale > 1 &&
 +        !hw::enabled() && !g_bench.configured && os::env("PS2_GS_SHADER").empty()) {
 +        native_programs.ready = compile_pipelines(1);
 +        native_programs.exchange();

@@ -101,3 +101,16 @@ The two runs from boot used identical inputs, separate copies of the test card, 
 The Mailbox run logged 95.6 ms in presentation near frame 5984. Immediate logged 7591.2 ms in presentation before the stage. One run per mode cannot establish a faster default. Retain the default, keep the performance report open and request a repeat on the reporting PC with a fixed 1x scale.
 
 A separate test build opened F1 at refresh 6550, sent the eight scale steps and asserted the active scale stayed at 3x before closing. The log showed a single applied value and one switch to 1x. The final manual switch still compiled shaders for 1422 ms and produced one 1479.63 ms interval. Auto avoids that compilation for its own fallback by preparing 1x up front. Keep the report open.
+
+### Windows presentation and native scale fallback, 2026-12-15
+
+The same Arcade replay on an RTX 4070 reached the African Round result twice with Vulkan. Both result screens show 14th and 1:22.256. For refreshes 4900 through 9750, each pass recorded 4,851 intervals.
+
+| Run | Refreshes/s | p95 ms | p99 ms | Maximum ms | Over 50 ms | Audio underruns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vulkan A | 55.09 | 21.06 | 22.63 | 31.21 | 0 | 0 |
+| Vulkan B | 56.41 | 20.98 | 22.72 | 29.53 | 0 | 0 |
+
+Both tests explicitly selected Vulkan with Auto enabled. A separate checkpoint run confirmed that the patched Windows default selects Vulkan and takes one 2x to 1x step. The adapter loop keeps DX12 available. The only logged hitches over 50 ms in the full Vulkan sessions were at frame 11401, immediately after saving the QA state.
+
+Repeat the manual F1 probe described above at 3x with the native shaders prepared during initialization. The first 1x switch reused those shaders. The maximum over 718 intervals was 55.44 ms at frame 6551, down from 1479.63 ms. Audio had no underruns. Startup paid 923 ms for the extra set in this run. Other manual destinations can still trigger compilation. The original reporter's RTX 3070 and the fallback on a DX12-only system remain untested.
