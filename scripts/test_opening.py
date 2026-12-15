@@ -43,6 +43,24 @@ class OpeningCache(unittest.TestCase):
         frames = int(command[command.index("--frames") + 1])
         log.write_text(f"stopped after {frames} frames", encoding="ascii")
 
+    def test_interrupted_repair_preserves_manual_driver_and_clears_marker(self):
+        with patch.object(stage, "run_bounded", side_effect=self.compile):
+            stage.warm(self.args)
+        cache = self.args.cache
+        marker, = cache.glob(".easy-setup-*")
+        next((cache / "vu").glob("*")).write_bytes(b"")
+        with patch.dict(os.environ, PS2_GPU_BACKEND="vulkan"):
+            with patch.object(stage, "run_bounded", side_effect=OSError("test failure")) as run:
+                with self.assertRaises(OSError):
+                    stage.warm(self.args)
+                self.assertEqual(run.call_args.args[2]["PS2_GPU_BACKEND"], "vulkan")
+        self.assertFalse(marker.exists())
+        with patch.object(stage, "run_bounded", side_effect=self.compile) as run:
+            stage.warm(self.args)
+            stage.warm(self.args)
+            self.assertEqual(run.call_count, 1)
+        self.assertTrue(marker.exists())
+
     def test_isolated_cache_repair_and_reuse(self):
         with patch.dict(os.environ, PS2_PAD_SCRIPT="external", PS2_AUDIO_DUMP="external"):
             with patch.object(stage, "run_bounded", side_effect=self.compile) as run:

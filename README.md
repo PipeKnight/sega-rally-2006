@@ -1,6 +1,10 @@
 # Sega Rally 2006 Recomp
 
-> **Development build.** Acceptance testing is in progress. The reference disc is SLPM-66212 version 1.00. Other editions are unverified.
+## Changes in v0.1.2
+
+Setup checks the cached libraries again after a failed repair, including empty files. A manual graphics backend choice also applies to the preparation run. Choose **Wheel and pedals** in the controller layout and press F6 to calibrate. To choose a window size independently of internal resolution, try `--window-size 2560x1440` or `--window-size 3440x1440`. The original aspect ratio is preserved on ultrawide monitors. Prepare once after upgrading to rebuild the local runner. Motor output remains off by default. Virtual input and command tracing do not verify physical feedback.
+
+The reference disc is SLPM-66212 version 1.00. Other editions are unverified.
 
 This launcher builds a native executable from your own PlayStation 2 DVD image using [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). It keeps the original game data on your disc. No game code, assets or memory cards are distributed.
 

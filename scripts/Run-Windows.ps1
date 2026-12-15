@@ -24,7 +24,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'setup-4'
+$runnerRevision = 'setup-5'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = Join-Path $setup 'portable'
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -90,7 +90,7 @@ try {
     $env:GIT_CEILING_DIRECTORIES = $setup
     $git = Join-Path $toolchain 'mingit/cmd/git.exe'
     foreach ($patchName in 'ps2-native-recomp-v0.0.5-windows-setup.patch',
-        'ps2-native-recomp-vu1-setup-drain.patch', 'ps2-native-recomp-pad-pressure.patch',
+        'ps2-native-recomp-display.patch', 'ps2-native-recomp-vu1-setup-drain.patch', 'ps2-native-recomp-pad-pressure.patch',
         'ps2-native-recomp-racing-triggers.patch', 'ps2-native-recomp-depth-fifo.patch', 'ps2-native-recomp-wheel.patch',
         'ps2-native-recomp-wheel2-feedback.patch') {
         if ($Direct) { break }

@@ -96,14 +96,19 @@ def warm(args):
     cache = args.cache
     marker = cache / f".easy-setup-opening-v2-{args.version}"
     if marker.is_file():
-        files = marker.read_text(encoding="ascii").splitlines()
+        try:
+            files = marker.read_text(encoding="ascii").splitlines()
+        except UnicodeError:
+            files = []
         same_build = bool(files) and files.pop(0) == runner_stamp(args.runner)
         types = {file.partition("/")[0] for file in files}
         if same_build and "vu" in types and all(
             re.fullmatch(r"(ee|vu)/[0-9a-f]{8}-[A-Za-z0-9_.-]+", file)
-            and (cache / file).is_file() for file in files
+            and (cache / file).is_file()
+            and (file.endswith(".mark") or (cache / file).stat().st_size > 0) for file in files
         ):
             return
+        marker.unlink(missing_ok=True)
 
     if args.progress:
         print("progress 0.90 Preparing opening code caches", flush=True)
@@ -113,6 +118,8 @@ def warm(args):
         work = Path(directory)
         env = {name: value for name, value in os.environ.items()
                if not name.upper().startswith(("PS2_", "SDL_"))}
+        if os.environ.get("PS2_GPU_BACKEND"):
+            env["PS2_GPU_BACKEND"] = os.environ["PS2_GPU_BACKEND"]
         (work / "vu0").mkdir()
         env.update(
             PS2_VU0_RECORD=str(work / "vu0"),
@@ -138,7 +145,7 @@ def warm(args):
         suffix = ".dll" if os.name == "nt" else ".so"
         libraries = {kind: sorted((work / kind).glob(f"????????-*{suffix}")) for kind in ("ee", "vu")}
         output = log.read_text(encoding="utf-8", errors="replace")
-        if (not libraries["vu"]
+        if (not libraries["vu"] or any(not item.stat().st_size for batch in libraries.values() for item in batch)
                 or f"stopped after {limit} frames" not in output):
             raise OSError("The setup run did not produce a complete VU cache.")
 
@@ -151,7 +158,7 @@ def warm(args):
                 generated += sorted((work / kind).glob("????????-whole-*.mark"))
             for file in generated:
                 target = destination / file.name
-                if not target.is_file():
+                if not target.is_file() or target.stat().st_size == 0:
                     file.replace(target)
                 written.append(target.relative_to(cache).as_posix())
         # A rebuilt cache or another player profile can share a compiled runner.

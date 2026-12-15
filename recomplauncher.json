@@ -1,6 +1,7 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
+  "name": "Sega Rally 2006 Recomp",
   "repo": "PipeKnight/sega-rally-2006",
   "inputs": [
     {
@@ -163,7 +164,13 @@
           "label": "Racing triggers",
           "args": [
             "--controller-layout",
-            "racing-triggers",
+            "racing-triggers"
+          ]
+        },
+        {
+          "label": "Wheel and pedals",
+          "args": [
+            "--controller-layout",
             "wheel"
           ]
         }
