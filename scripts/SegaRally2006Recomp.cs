@@ -17,13 +17,13 @@ using System.Windows.Forms;
 
 internal static class SegaRally2006Recomp
 {
-    internal const string Version = "0.1.3";
+    internal const string Version = "0.1.4";
     private const string Backend = "ps2-native-recomp-157e1781de61c1b338986a8f6350024838c048f1.zip";
     private const string Help =
         "Sega Rally 2006 Recomp\n\n" +
         "SegaRally2006Recomp.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
         "              [--prepare | --inspect-disc | --direct]\n" +
-        "              [--fullscreen | --windowed] [--widescreen]\n" +
+        "              [--fullscreen | --windowed] [--widescreen] [--wide-camera]\n" +
         "              [--presentation standard|sdl]\n" +
         "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto] [--vsync auto|on|off]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
@@ -72,6 +72,7 @@ internal static class SegaRally2006Recomp
                 case "--direct": direct = true; break;
                 case "--fullscreen": fullscreen = true; break;
                 case "--windowed": fullscreen = false; break;
+                case "--wide-camera": options.Add("-WideCamera"); break;
                 case "--widescreen": options.Add("-Widescreen"); break;
                 case "--no-save": options.Add("-NoSave"); break;
                 case "--headless": options.Add("-Headless"); break;

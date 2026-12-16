@@ -106,6 +106,12 @@
           "args": [
             "--widescreen"
           ]
+        },
+        {
+          "label": "Wide race camera (fit window)",
+          "args": [
+            "--wide-camera"
+          ]
         }
       ]
     },
