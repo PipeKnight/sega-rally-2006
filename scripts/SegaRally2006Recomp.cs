@@ -24,6 +24,7 @@ internal static class SegaRally2006Recomp
         "SegaRally2006Recomp.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
         "              [--prepare | --inspect-disc | --direct]\n" +
         "              [--fullscreen | --windowed] [--widescreen]\n" +
+        "              [--presentation standard|sdl]\n" +
         "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto] [--vsync auto|on|off]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
         "              [--frame-limit N] [--headless] [--no-save]\n\n" +
@@ -80,6 +81,12 @@ internal static class SegaRally2006Recomp
                     if (sync != "auto" && sync != "on" && sync != "off")
                         throw new ArgumentException("VSync must be auto, on or off.");
                     AddOption(options, "-VSync", sync);
+                    break;
+                case "--presentation":
+                    string presentation = Value(args, ref i).ToLowerInvariant();
+                    if (presentation != "standard" && presentation != "sdl")
+                        throw new ArgumentException("Presentation must be standard or sdl.");
+                    AddOption(options, "-Presentation", presentation);
                     break;
                 case "--render-scale": AddOption(options, "-RenderScale", Value(args, ref i)); break;
                 case "--controller-layout":

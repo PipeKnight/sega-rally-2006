@@ -12,7 +12,7 @@ from pathlib import Path
 
 
 BACKEND_REVISION = "157e1781de61c1b338986a8f6350024838c048f1"
-RUNNER_REVISION = "setup-10"
+RUNNER_REVISION = "setup-11"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
 INSPECTOR = Path(__file__).with_name("Inspect-Disc.py")
 
@@ -52,11 +52,18 @@ def launch(args, disc, backend, identity, slot):
         env["PS2_LANGUAGE"] = "1"
     if not args.Headless and args.VSync != "auto":
         env["PS2_PRESENT_MODE"] = "fifo" if args.VSync == "on" else "immediate"
+    presentation = getattr(args, "Presentation", None)
+    if not args.Headless and presentation == "sdl":
+        env["PS2_SDL_RENDERER"] = "1"
+    elif presentation == "standard":
+        env.pop("PS2_SDL_RENDERER", None)
     if args.RenderScale:
         env["PS2_AUTO_SCALE"] = "1" if args.RenderScale == "auto" else "0"
         env["PS2_SCALE"] = "2" if args.RenderScale == "auto" else args.RenderScale
     if args.ControllerLayout:
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
+    if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":
+        env["SDL_RENDER_VSYNC"] = "1" if args.VSync == "on" else "0"
     if not args.Headless and args.RenderScale in ("3", "4"):
         env.setdefault("PS2_TILE_THREAD", "1")
         env.setdefault("PS2_GPU_SUBMIT_THREAD", "1")
@@ -98,6 +105,7 @@ def main():
         parser.add_argument(f"-{flag}", action="store_true")
     parser.add_argument("-WindowSize")
     parser.add_argument("-VSync", type=str.lower, choices=("auto", "on", "off"), default="auto")
+    parser.add_argument("-Presentation", type=str.lower, choices=("standard", "sdl"))
     parser.add_argument("-RenderScale", choices=("1", "2", "3", "4", "auto"))
     parser.add_argument("-ControllerLayout", choices=("classic", "racing-triggers", "wheel"))
     parser.add_argument("-FrameLimit", type=int, default=0)
