@@ -27,7 +27,7 @@ ln -s -- sr06-recomp.svg "$app/.DirIcon"
 install -m 644 -- "$root/LICENSE" "$app/support/LICENSE"
 install -m 644 -- "$backend" "$app/support/backend.zip"
 install -m 644 -- "$root/scripts/"{Inspect-Disc.py,Warm-Stage.py,LinuxPortableTools.sh,LinuxCompiler.sh,linux-sdk.explicit} "$app/support"
-install -m 644 -- "$root/patches/"*.patch "$root/patches/LICENSE" "$app/support/patches"
+install -m 644 -- "$root/patches/"*.patch "$root/patches/vu1-migration.diff" "$root/patches/LICENSE" "$app/support/patches"
 printf '%s\n' "$version" > "$app/support/version.txt"
 cat > "$app/sr06-recomp.desktop" <<'DESKTOP'
 [Desktop Entry]
