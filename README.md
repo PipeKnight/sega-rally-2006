@@ -1,5 +1,9 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.6
+
+The quick menu preserves buffered audio. The keyboard guide now shows the correct PS2 button labels. SDL presentation now overlaps drawing and downloads at high render scales. At 3x and 4x, eligible interlaced frames transfer half as many bytes while preserving every output row. The translator now uses exact integer SIMD for common VU0 multiplies. The renderer can also start work earlier after slow FIFO reads on NVIDIA Direct3D 12 at 1x.
+
 ## Changes in v0.1.5
 
 Windows setup retries a failed tar extraction of portable tools with .NET. A native build failure now saves the first detected error and up to 100 recent lines in logs/last-build-error.txt under your data folder. Remove personal paths before sharing it.
