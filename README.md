@@ -1,5 +1,11 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.9
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.9)
+
+Choose **Low Spec (1x, fewer workers)** or **Low Spec (1x, single core)** under Internal resolution. On Windows and Linux you can also use `--render-scale low-spec` or `--render-scale low-spec-single`. Both limit background work and default to a 640 x 480 window unless you choose another size or fullscreen. Game effects and timing stay enabled. Compare with Native 1x on the same course. The single-core option combines drawing and game logic on one thread. Use it only if it improves frame times on your computer.
+
 ## Changes in v0.1.8
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.8)
@@ -126,6 +132,6 @@ The [release workflow](.github/workflows/release-packages.yml) verifies the upst
 
 The Windows renderer tries Vulkan first, then Direct3D 12. Set `PS2_GPU_BACKEND=dx12` to choose Direct3D 12 explicitly. A forced API disables automatic fallback. At 2x and above, the standard renderer also prepares native programs during startup for the first switch to 1x. This moves compilation out of the race. Other manual scale changes can still compile shaders when the menu closes.
 
-## Low Spec in development builds
+## Low Spec settings
 
 See [Low Spec and single-core settings](docs/low-spec.md) for the two optional CPU profiles and a comparison procedure.
