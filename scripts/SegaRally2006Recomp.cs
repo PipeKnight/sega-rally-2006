@@ -25,7 +25,7 @@ internal static class SegaRally2006Recomp
         "              [--prepare | --inspect-disc | --direct]\n" +
         "              [--fullscreen | --windowed] [--widescreen] [--wide-camera]\n" +
         "              [--presentation standard|sdl]\n" +
-        "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto] [--vsync auto|on|off]\n" +
+        "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto|low-spec|low-spec-single] [--vsync auto|on|off]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
         "              [--frame-limit N] [--headless] [--no-save]\n\n" +
         "Choose a retail PlayStation 2 ISO. The launcher builds the runner locally.\n" +

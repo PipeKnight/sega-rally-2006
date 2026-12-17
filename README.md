@@ -125,3 +125,7 @@ The [release workflow](.github/workflows/release-packages.yml) verifies the upst
 ## Windows presentation
 
 The Windows renderer tries Vulkan first, then Direct3D 12. Set `PS2_GPU_BACKEND=dx12` to choose Direct3D 12 explicitly. A forced API disables automatic fallback. At 2x and above, the standard renderer also prepares native programs during startup for the first switch to 1x. This moves compilation out of the race. Other manual scale changes can still compile shaders when the menu closes.
+
+## Low Spec in development builds
+
+See [Low Spec and single-core settings](docs/low-spec.md) for the two optional CPU profiles and a comparison procedure.
