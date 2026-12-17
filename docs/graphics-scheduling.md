@@ -14,8 +14,16 @@ $env:PS2_EARLY_FIFO = '0'
 
 Remove the setting with `Remove-Item Env:PS2_EARLY_FIFO`. Setting it to `1` opts other adapters into the test at 1×. The scheduler can only reduce time spent waiting for graphics. A slow CPU frame can still miss the 60 Hz target.
 
+## VU0 CPU cost
+
+The VU translator uses four 32-bit lanes for exact MUL and OPMULA instructions with at least three active lanes. On SSE2 it multiplies the even and odd mantissas in separate 64-bit products before truncating. This preserves zero, overflow and sign handling from the scalar reference. Other targets use the scalar calculation. Programs with unsupported control flow still run in the interpreter.
+
+For a comparison, check the startup line reporting compiled VU0 programs first. A local build for the Japanese disc reported 41. This count can vary with recordings. Linking a test runner with the runtime's weak registration stub ahead of the game archive can silently select the interpreter. Exclude such runs. Use PS2_VU0_VERIFY=1 for a separate correctness run and leave it unset for normal timing.
+
 ## SDL presentation
 
 The compatibility renderer waits for the host submit job to enqueue drawing before it copies the resulting pixels. At 3× and 4× it can overlap that job with the CPU reading a completed buffer. On NVIDIA Direct3D 12 at these scales, a full ring waits for its oldest submitted copy. Standard presentation does not use this readback path.
 
 For repeatable tests, keep the same renderer, output size, input recording, cache and game revision. Check the slowest 60-frame window and audio stretching alongside FPS. An SDL display dispatch is evidence of submitted work and does not guarantee a unique visible picture. A positive `PS2_HITCH_LOG` disables the submit worker, so compare normal play separately from detailed stall traces.
+
+At 3× and above, the asynchronous SDL path reads one row per duplicated pair from a single interlaced display circuit. It restores the full rows after deinterlacing. Progressive pictures, overlays, odd heights and the live renderer retain full readbacks. Set PS2_GPU_PAIRED_ROWS=0 to compare the original transfer path. Keep the display scale fixed for both runs.
