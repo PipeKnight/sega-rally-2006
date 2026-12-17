@@ -1,5 +1,9 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.7
+
+Fix a VU1 compiler error in the previous release. Ordinary vector multiplies could emit two results with the same variable name, forcing the runtime to interpret the program. The exact SIMD path now runs only for instructions that request it. Install this build and let setup finish before playing.
+
 ## Changes in v0.1.6
 
 The quick menu preserves buffered audio. The keyboard guide now shows the correct PS2 button labels. SDL presentation now overlaps drawing and downloads at high render scales. At 3x and 4x, eligible interlaced frames transfer half as many bytes while preserving every output row. The translator now uses exact integer SIMD for common VU0 multiplies. The renderer can also start work earlier after slow FIFO reads on NVIDIA Direct3D 12 at 1x.
