@@ -1,5 +1,11 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.13
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.13)
+
+On Windows with NVIDIA Vulkan at 1x, the renderer now overlaps repeated slow 8 KiB graphics readbacks with other work. This applies automatically, including in Low Spec. Other GPUs and higher scales keep their existing settings. [Test and opt-out](https://github.com/PipeKnight/sega-rally-2006/blob/v0.1.13/docs/graphics-scheduling.md).
+
 ## Changes in v0.1.12
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.12)
