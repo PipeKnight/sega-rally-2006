@@ -1,5 +1,17 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.12
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.12)
+
+Press **F10** in the game window to sign in to RetroAchievements in Casual mode. **Shift+F10** signs out. Use an in-game memory card to continue. Loading a save state disables achievements until restart. The client is optional and requires a recognized disc and an active set. [Setup and limitations](https://github.com/PipeKnight/sega-rally-2006/blob/v0.1.12/docs/retroachievements.md).
+
+Low Spec and state restores now finish mipmap shader compilation before the first frame to avoid an in-race stall. Startup can take longer.
+
+Windows setup handles longer installation paths.
+
+At a fixed 4× scale, Windows now tries Vulkan first to reduce shader delays. Direct3D 12 remains available as a fallback. The audio buffer waits for 75 ms of sound at startup and after a dropout at this scale. Normal playback keeps its previous target.
+
 ## Changes in v0.1.11
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.11)
@@ -166,4 +178,4 @@ The four face buttons, both shoulders and both stick clicks share one layout acr
 
 Setup checks the pinned backend archive before unpacking it in a temporary directory. If Windows tar fails, setup retries with .NET. A previously interrupted backend missing required files is moved aside as `incomplete-*` in the same setup folder once the replacement is ready. This recovery leaves your game image and saves in place.
 
-[RetroAchievements sign-in and race startup in source builds](docs/retroachievements.md)
+[RetroAchievements sign-in and race startup](docs/retroachievements.md)
