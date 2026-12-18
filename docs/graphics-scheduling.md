@@ -6,13 +6,19 @@ At 1× the game reads current depth before the CPU can advance. In the sampled d
 
 The adaptive scheduler watches for a successful page read blocked for at least 5 ms. On the next render-target change after 1,600 or more primitives, the renderer may submit that completed batch while the CPU prepares later objects. It keeps draw order, original batch boundaries and the depth result from the current frame. The scheduler spends its hint once, expires it after two vertical blanks and stops renewing it after four quick reads. Profiling, chip capture and the hardware raster path keep their existing batching.
 
-The default applies to NVIDIA on Direct3D 12 at 1×. To compare the original schedule in a PowerShell session, run the usual launch command after setting the following variable.
+The default applies to NVIDIA on Direct3D 12 and Windows Vulkan at 1×. The selected adapter determines the policy after backend fallback. Higher scales and other vendors retain the existing schedule. To compare the original schedule in a PowerShell session, run the usual launch command after setting the following variable.
 
 ```powershell
 $env:PS2_EARLY_FIFO = '0'
 ```
 
 Remove the setting with `Remove-Item Env:PS2_EARLY_FIFO`. Setting it to `1` opts other adapters into the test at 1×. The scheduler can only reduce time spent waiting for graphics. A slow CPU frame can still miss the 60 Hz target.
+
+### Windows Vulkan regression check
+
+Replay the same 1,501 frames with four logical processors, first with the default and then with the override set to 0. Check the selected adapter, the adaptive scheduling message and the number of compiled VU0 programs (41 on the reference disc). Compare the frame log after the first 40 frames. Check audio underruns and stretch separately. Capture matching pictures in a separate pass because saving frames changes how the renderer schedules work.
+
+On an RTX 4070 the rebuilt default reached 59.96 FPS against 54.67 FPS with the override in the paired diagnostic runs. The 95th percentile fell from 23.13 to 16.74 ms. Stretched audio fell from 9.28 to 0.02 seconds. Both runs ended at the same guest cycle and had zero audio underruns. The capture comparison matched all 32 sampled pictures. This measures a short race segment on one PC.
 
 ## VU0 CPU cost
 
