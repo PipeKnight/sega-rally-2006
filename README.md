@@ -10,7 +10,7 @@ Low Spec and state restores now finish mipmap shader compilation before the firs
 
 Windows setup handles longer installation paths.
 
-At a fixed 4× scale, Windows now tries Vulkan first to reduce shader delays. Direct3D 12 remains available as a fallback. The audio buffer waits for 75 ms of sound at startup and after a dropout at this scale. Normal playback keeps its previous target.
+Windows continues to prefer Vulkan with Direct3D 12 as a fallback. At a fixed 4× scale the audio buffer waits for 75 ms of sound at startup and after a dropout. Normal playback keeps its previous target.
 
 ## Changes in v0.1.11
 
