@@ -147,7 +147,7 @@ try {
     $env:MSYSTEM = 'MINGW64'
     $env:PS2_JOBS = [string]$Jobs
     & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
-        'PS2_SCALE', 'PS2_EARLY_FIFO', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
+        'PS2_SCALE', 'PS2_AUTO_SCALE', 'PS2_NO_VU_THREAD', 'PS2_EARLY_FIFO', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
         'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $env:GIT_CEILING_DIRECTORIES = $setup
@@ -404,6 +404,19 @@ try {
         $env:PS2_AUTO_SCALE = if ($RenderScale -eq 'auto') { '1' } else { '0' }
         $env:PS2_SCALE = if ($RenderScale -eq 'auto') { '2' } else { $RenderScale }
     }
+    # Match the prepared launcher on CPU-constrained 1x Arcade runs.
+    if (!$Headless -and (!$env:PS2_SCALE -or $env:PS2_SCALE -eq '1') -and
+        (!$env:PS2_AUTO_SCALE -or $env:PS2_AUTO_SCALE -eq '0') -and $null -eq $env:PS2_NO_VU_THREAD) {
+        $available = [Environment]::ProcessorCount
+        $current = [Diagnostics.Process]::GetCurrentProcess()
+        try {
+            $mask = $current.ProcessorAffinity.ToInt64()
+            $available = [Convert]::ToString($mask, 2).Replace('0', '').Length
+        } catch [ComponentModel.Win32Exception] {
+            # Keep the system count if Windows cannot report affinity.
+        } finally { $current.Dispose() }
+        if ($available -gt 0 -and $available -le 2) { $env:PS2_NO_VU_THREAD = '1' }
+    }
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
     if (!$Headless -and $RenderScale -in @('3', '4')) {
         if ($null -eq $env:PS2_TILE_THREAD) { $env:PS2_TILE_THREAD = '1' }
@@ -428,10 +441,35 @@ try {
     $log = Join-Path $logs "runner-$started.stderr.log"
     $argLine = $runnerArgs | ForEach-Object { '"' + ($_ -replace '(\\+)$', '$1$1') + '"' }
     Write-Host "Runner log: $log"
-    $process = Start-Process -FilePath $runner -ArgumentList $argLine -WorkingDirectory $player -WindowStyle Hidden -Wait -PassThru -RedirectStandardError $log -RedirectStandardOutput (Join-Path $logs "runner-$started.stdout.log")
-    if ($process.ExitCode) {
+    # Start-Process interprets bracketed player and log paths as wildcards on Windows PowerShell.
+    # Drain both pipes concurrently and keep the original UTF-8 bytes for diagnostics.
+    $process = [Diagnostics.Process]::new()
+    $stderr = $stdout = $null
+    try {
+        $info = $process.StartInfo
+        $info.FileName = $runner
+        $info.Arguments = $argLine -join ' '
+        $info.WorkingDirectory = $player
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardError = $true
+        $info.RedirectStandardOutput = $true
+        $stderr = [IO.File]::Open($log, 'CreateNew', 'Write', 'ReadWrite')
+        $stdout = [IO.File]::Open((Join-Path $logs "runner-$started.stdout.log"), 'CreateNew', 'Write', 'ReadWrite')
+        [void]$process.Start()
+        $errors = $process.StandardError.BaseStream.CopyToAsync($stderr)
+        $output = $process.StandardOutput.BaseStream.CopyToAsync($stdout)
+        $process.WaitForExit()
+        [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($errors, $output))
+        $code = $process.ExitCode
+    } finally {
+        if ($stderr) { $stderr.Dispose() }
+        if ($stdout) { $stdout.Dispose() }
+        $process.Dispose()
+    }
+    if ($code) {
         Get-Content -LiteralPath $log -Tail 30 | Write-Host
-        throw "The runner stopped with exit code $($process.ExitCode)."
+        throw "The runner stopped with exit code $code."
     }
 } finally {
     if ($discHandle) { $discHandle.Dispose() }

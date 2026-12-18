@@ -89,6 +89,18 @@ def report_video(log_path, requested):
             pass  # A closed launcher console must not change the runner status.
 
 
+def available_processors():
+    """Count the CPUs available to the Windows process, including affinity limits."""
+    if sys.platform == "win32":
+        import ctypes
+        mask = ctypes.c_size_t()
+        system = ctypes.c_size_t()
+        kernel = ctypes.windll.kernel32
+        if kernel.GetProcessAffinityMask(ctypes.c_void_p(-1), ctypes.byref(mask), ctypes.byref(system)) and mask.value:
+            return bin(mask.value).count("1")
+    return os.cpu_count() or 0
+
+
 def launch(args, disc, backend, identity, slot):
     runner_dir = backend / "build" / f"native-{slot}"
     runner = runner_dir / "ps2run.exe"
@@ -128,6 +140,12 @@ def launch(args, disc, backend, identity, slot):
     elif args.RenderScale:
         env["PS2_AUTO_SCALE"] = "1" if args.RenderScale == "auto" else "0"
         env["PS2_SCALE"] = "2" if args.RenderScale == "auto" else args.RenderScale
+    # Arcade spends more time on geometry. Avoid scheduling a separate VU worker
+    # when only one or two logical processors are available for the whole game.
+    if (not args.Headless and env.get("PS2_SCALE", "1") == "1"
+            and env.get("PS2_AUTO_SCALE", "0") == "0" and "PS2_NO_VU_THREAD" not in env
+            and 0 < available_processors() <= 2):
+        env["PS2_NO_VU_THREAD"] = "1"
     if args.ControllerLayout:
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
     if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":
