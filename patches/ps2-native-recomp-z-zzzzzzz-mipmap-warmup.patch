@@ -41,11 +41,10 @@
          else if (a == "--record" && i + 1 < argc) ps2::g_options.record_path = argv[++i];
 --- a/host/window.cpp
 +++ b/host/window.cpp
-@@ -1974,4 +1974,7 @@
+@@ -1974,3 +1974,6 @@
      const std::string stretch = ps2::os::env("PS2_AUDIO_STRETCH"), stretch_max = ps2::os::env("PS2_AUDIO_STRETCH_MAX");
      config.stretch = stretch != "0";
 +    // At 4x the first heavy draws can take several device callbacks.
 +    // Keep the normal latency target and stay below the producer's pacing limit.
 +    if (ps2::os::env("PS2_SCALE") == "4") config.restart_ms = 75.0;
      if (const double limit = std::atof(stretch_max.c_str()); limit >= 1.5 && limit <= 20.0) config.max_ratio = limit;
-     static ps2sound::SoundPipe pipe(config);
