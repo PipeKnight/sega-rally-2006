@@ -184,7 +184,8 @@ internal static class SegaRally2006Recomp
         Assembly assembly = typeof(SegaRally2006Recomp).Assembly;
         string location = Path.Combine(data, "support", Version + "-" + assembly.ManifestModule.ModuleVersionId.ToString("N"));
         if (Directory.Exists(location)) return location;
-        string staging = location + "." + Guid.NewGuid().ToString("N");
+        // Use a sibling so setup never adds a second GUID to the final path.
+        string staging = Path.Combine(data, "support", "stage-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
         {
