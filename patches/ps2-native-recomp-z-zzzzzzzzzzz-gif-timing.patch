@@ -1,0 +1,49 @@
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -2008,7 +2008,7 @@
+     // single message that took longer than the limit (docs/hitches.md). The picture's lines are printed when it is handed to the screen.
+     static double busy[16] = {};
+     static std::uint32_t messages[16] = {}, last_frame = 0;
+-    static double cpu_at_start = 0;
++    static double cpu_at_start = -1;
+     const bool hitch_on = hitch::on();
+     trip::serve_all();
+     for (std::uint32_t n = 1; queue::render().peek(h, payload); ++n) {
+@@ -2016,11 +2016,14 @@
+         if (!(n & 7u) && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() > budget_ms) return Rendered::busy;
+         bool presented = false;
+         hitch::Clock::time_point step_start{};
++        // A picture can contain thousands of small GIF messages. Keep every
++        // wall timer but avoid a kernel query per packet in coarse diagnostics.
++        const bool time_cpu = hitch_on && (h.type != queue::kGif || hitch::threshold_ms() < 100.0);
+         double step_cpu = 0;
+         if (hitch_on) {
+             step_start = hitch::Clock::now();
+-            step_cpu = hitch::thread_cpu_ms();
+-            if (!cpu_at_start) cpu_at_start = step_cpu;
++            if (time_cpu || cpu_at_start < 0) step_cpu = hitch::thread_cpu_ms();
++            if (cpu_at_start < 0) cpu_at_start = step_cpu;
+         }
+         switch (h.type) {
+         case queue::kGif: gif::render(static_cast<int>(h.arg0), payload, h.arg1); break;
+@@ -2081,7 +2084,10 @@
+             busy[kind] += ms;
+             ++messages[kind];
+             if (h.type == queue::kVblank) last_frame = h.arg0;
+-            if (ms > hitch::threshold_ms())
++            if (ms > hitch::threshold_ms() && !time_cpu)
++                std::fprintf(stderr, "[hitch] window thread: one message of kind %u (arg %u, %u bytes) took %.1f ms, around frame %u\n",
++                             h.type, h.arg0, h.arg1, ms, last_frame);
++            else if (ms > hitch::threshold_ms())
+                 std::fprintf(stderr, "[hitch] window thread: one message of kind %u (arg %u, %u bytes) took %.1f ms (its CPU time %.1f ms), around frame %u\n", h.type, h.arg0, h.arg1, ms,
+                              hitch::thread_cpu_ms() - step_cpu, last_frame);
+             if (presented) {
+@@ -2109,7 +2115,7 @@
+                     std::fprintf(stderr, "\n");
+                 }
+                 for (unsigned k = 0; k < 16; ++k) busy[k] = 0, messages[k] = 0;
+-                cpu_at_start = 0;
++                cpu_at_start = -1;
+             }
+         }
+         queue::render().pop(h);

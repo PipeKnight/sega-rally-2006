@@ -23,6 +23,18 @@ class RaceMetricsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "memory card"):
             summarize(self.frames([2, 3, 4]), self.log, min_median_shapes=1000)
 
+    def test_slowest_window_and_stretch_are_separate(self):
+        extra = "\n[audio] stretching: 2.00 s of game sound played as 2.10 s, 0.31 s of that stretched"
+        report = summarize(self.frames(range(1, 64)), self.log + extra, 2, 62)
+        window = report["range"]["slowest_60_intervals"]
+        self.assertEqual(window, {"first": 3, "last": 62, "refreshes_per_second": 3.08})
+        self.assertEqual(report["whole_session_audio"]["stretched_s"], 0.31)
+        short = summarize(self.frames(range(1, 60)), self.log)
+        self.assertIsNone(short["range"]["slowest_60_intervals"])
+        self.assertIsNone(short["whole_session_audio"]["stretched_s"])
+        with self.assertRaisesRegex(ValueError, "Multiple audio"):
+            summarize(self.frames(range(1, 61)), self.log + extra + extra)
+
     def test_session_diagnostics(self):
         log = self.log + ("\n[gpu] Auto scale prepared native programs\n"
                           "[gpu] Auto scale reused native programs\n"

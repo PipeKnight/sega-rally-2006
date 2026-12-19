@@ -1,5 +1,24 @@
 # Arcade CPU scheduling on Windows
 
+## Coarse hitch timing in Arcade, 20 December
+
+A 15-car scene sends over 4,000 GIF messages per displayed picture. At the launcher's 250 ms diagnostic threshold, the window thread was asking Windows for its CPU clock before every packet. The timing patch keeps a wall timer for each message and the picture-wide CPU timer. For GIF packets with thresholds of 100 ms or higher, a slow message reports elapsed time and the frame number. It omits the individual CPU duration. Other message types and detailed thresholds below 100 ms retain per-message CPU timing.
+
+To reproduce, use the same local Windows state at field 6500, Vulkan at 1x, SDL with its D3D11 driver, VSync off, inline VU1, 640×480 and no image capture. Hold Cross starting at 6510. Compare 4,159 intervals from 6542 through 10700. Keep the 250 ms threshold on both runners. Unset PS2_HITCH_LOG entirely for a control without timing. Setting it to 0 selects a 30 ms threshold on this backend.
+
+| Run | Mean FPS | Lowest rate over 60 fields | p99 ms | Worst ms | Stretched audio (s) | Underruns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original A | 54.77 | 40.66 | 25.53 | 28.90 | 40.43 | 0 |
+| Coarse B | 54.95 | 40.87 | 25.32 | 28.16 | 35.65 | 0 |
+| Coarse C | 55.22 | 40.92 | 25.08 | 28.27 | 35.05 | 0 |
+| Original D | 57.51 | 41.52 | 24.80 | 28.41 | 12.63 | 0 |
+
+All four runs drew the same total number of primitives. Short trials favored coarse timing by 1.54 and 0.21 FPS, but the reverse long comparison did not. The change removes repeated system calls. A consistent FPS gain remains unproven under variable host load. Changing graphics APIs, tile size, VU spin or worker settings did not establish a reliable 60 FPS solution. Keep those settings unchanged. The slowest rolling window and time-stretched audio are now recorded by scripts/race_metrics.py. Stretch is a whole-session duration and can be nonzero even with no underruns.
+
+As a diagnostic regression test, inject one 335 ms sleep into a GIF message at field 6600 of the same replay in a disposable runner. The 250 ms threshold reported 335.7 ms and the field number. A 15 ms threshold reported 335.3 ms and 0.0 ms of thread CPU time. The release patch contains no injected delays. The patched files matched the benchmark sources after a clean application of the complete patch stack.
+
+## Earlier scheduling changes
+
 [Issue #3](https://github.com/PipeKnight/sega-rally-2006/issues/3) reports about 40 FPS in Arcade and almost 60 in Time Trial. The local comparison found additional work in Arcade but did not reproduce a sustained 40 FPS on this PC.
 
 Both Windows launch paths now run vector work without a dedicated VU thread for interactive native 1x play when the process has access to one to four logical processors. This applies to all modes on that configuration. It does not change affinity, physics, the timing target or picture size. Low Spec already selects this behavior. The new heuristic leaves Auto Scale, higher fixed scales, headless runs and explicit PS2_NO_VU_THREAD settings alone.

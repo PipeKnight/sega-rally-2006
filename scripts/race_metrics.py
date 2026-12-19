@@ -8,6 +8,26 @@ import re
 from statistics import median
 
 
+def slowest_window(samples, count=60):
+    """Keep contiguous intervals in trace order, including both endpoints."""
+    if len(samples) < count:
+        return None
+    # PS2_FRAME_LOG prints hundredths of a millisecond. Use integral ticks
+    # so a tie between two overlapping windows keeps the earlier one.
+    ticks = [round(ms * 100) for _, ms in samples]
+    largest = total = sum(ticks[:count])
+    start = 0
+    for i in range(count, len(ticks)):
+        total += ticks[i] - ticks[i-count]
+        if total > largest:
+            largest = total
+            start = i - count + 1
+    if not largest:
+        return None
+    return {"first": samples[start][0], "last": samples[start+count-1][0],
+            "refreshes_per_second": round(100000 * count / largest, 2)}
+
+
 def summarize(frames, log, first=None, last=None, min_median_shapes=None):
     header = frames.readline().split()
     if header[:2] != ["frame", "wall_ms"] or header[5:6] != ["shapes"]:
@@ -43,6 +63,9 @@ def summarize(frames, log, first=None, last=None, min_median_shapes=None):
     if len(device) != 1:
         raise ValueError("Expected one completed audio session in the runner log")
     sound, real, dry, silence, dropped = device[0]
+    stretches = re.findall(r"\[audio\] stretching: [^\n]*?, ([\d.]+) s of that stretched", log)
+    if len(stretches) > 1:
+        raise ValueError("Multiple audio stretch summaries")
     return {
         "session_diagnostics": {
             "auto_prepared": "[gpu] Auto scale prepared native programs" in log,
@@ -55,6 +78,7 @@ def summarize(frames, log, first=None, last=None, min_median_shapes=None):
             "median_shapes": middle,
             "first": samples[0][0], "last": samples[-1][0], "intervals": len(samples),
             "refreshes_per_second": round(1000 * len(samples) / sum(elapsed), 2),
+            "slowest_60_intervals": slowest_window(samples),
             "p95_ms": elapsed[math.ceil(0.95 * len(samples)) - 1],
             "p99_ms": elapsed[math.ceil(0.99 * len(samples)) - 1],
             "max_ms": elapsed[-1], "worst_frame": max(samples, key=lambda x: x[1])[0],
@@ -63,6 +87,7 @@ def summarize(frames, log, first=None, last=None, min_median_shapes=None):
         },
         "whole_session_audio": {
             "game_s": float(sound), "wall_s": float(real), "underruns": int(dry),
+            "stretched_s": float(stretches[0]) if stretches else None,
             "silence_s": float(silence), "samples_dropped": int(dropped),
             "reported_frames": [int(n) for n in re.findall(r"sound ran dry at frame (\d+)", log)],
         },
