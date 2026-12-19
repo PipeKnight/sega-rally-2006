@@ -39,6 +39,18 @@ class LowSpecTests(unittest.TestCase):
                 self.assertEqual(module["launch"](args, folder / "game.iso", folder, identity, slot), 0)
                 return run.call_args.kwargs["env"]
 
+    def test_only_retry_visible_legacy_sdl_present(self):
+        log = ("[window] SDL driver direct3d, vsync flag 0\n"
+               "[hitch] SDL upload 0.3 ms, draw 0.2 ms, present 17823.5 ms, window flags 0x2024\n")
+        auto = lambda text, **kw: self.launch("low-spec", presentation=None, last_log=text, **kw)
+        self.assertEqual(auto(log)["SDL_RENDER_DRIVER"], "direct3d11")
+        self.assertEqual(auto(log, overrides={"SDL_RENDER_DRIVER": "opengl"})["SDL_RENDER_DRIVER"], "opengl")
+        for sample in (log.replace("17823", "999"), log.replace("2024", "2064"),
+                       log.replace("direct3d", "direct3d11"), log.replace("present", "readback")):
+            self.assertNotIn("SDL_RENDER_DRIVER", auto(sample))
+        self.assertNotIn("SDL_RENDER_DRIVER", self.launch("low-spec", presentation="sdl", last_log=log))
+        self.assertNotIn("SDL_RENDER_DRIVER", auto(log, headless=True))
+
     def test_vulkan_recovery_honors_user_settings(self):
         log = ("[gpu] graphics API: Vulkan\n[window] presenting through WebGPU\n"
                "[video] render 1x 512x480\n"

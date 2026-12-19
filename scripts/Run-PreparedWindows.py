@@ -226,6 +226,45 @@ def recover_vulkan(logs, env, scale):
     return False
 
 
+def retry_sdl_driver(logs, env):
+    """Only switch the SDL blitter after a measured legacy Present stall."""
+    if "SDL_RENDER_DRIVER" in env:
+        return False
+    try:
+        recent = sorted(logs.glob("runner-*.stderr.log"), reverse=True)[:8]
+    except OSError:
+        return False
+    for path in recent:
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                header = stream.read(65536)
+                wide = header.startswith(b"\xff\xfe")
+                size = stream.seek(0, 2)
+                stream.seek(max(0, size - 524288))
+                tail = stream.read(524288)
+        except OSError:
+            continue
+        if wide:
+            header = header.decode("utf-16", "ignore").encode()
+            tail = tail.decode("utf-16-le", "ignore").encode()
+        driver = re.search(rb"(?m)^\[window\] SDL driver (direct3d(?:11)?), vsync flag [01]\r?$", header)
+        if not driver:
+            continue
+        stalls = re.finditer(
+            rb"(?m)^\[hitch\] SDL upload [0-9.]+ ms, draw [0-9.]+ ms, present ([0-9]{1,9})\.[0-9] ms, "
+            rb"window flags 0x([0-9a-f]{1,8})\r?$", header + b"\n" + tail)
+        # Ignore hidden and minimized windows. Let a clean D3D9 run reset history.
+        stalled = any(int(ms) >= 1000 and not int(flags, 16) & 0x48 for ms, flags in
+                      (match.groups() for match in stalls))
+        if driver[1] == b"direct3d":
+            return stalled
+        if stalled:
+            return False
+    return False
+
+
 def available_processors():
     """Count the CPUs available to the Windows process, including affinity limits."""
     if sys.platform == "win32":
@@ -268,8 +307,12 @@ def launch(args, disc, backend, identity, slot):
     if not args.Headless and not presentation and recover_vulkan(logs, env, args.RenderScale):
         print("Using SDL presentation for Low Spec or Vulkan stall recovery. Use --presentation standard to override.")
         presentation = "sdl"
+        if retry_sdl_driver(logs, env):
+            env["SDL_RENDER_DRIVER"] = "direct3d11"
+            print("Trying the Direct3D 11 SDL driver after a long display stall.")
     if not args.Headless and presentation == "sdl":
         env["PS2_SDL_RENDERER"] = "1"
+        env.setdefault("PS2_HITCH_LOG", "250")
     elif presentation == "standard":
         env.pop("PS2_SDL_RENDERER", None)
     if args.RenderScale in ("low-spec", "low-spec-single"):
@@ -331,7 +374,7 @@ def launch(args, disc, backend, identity, slot):
 def main():
     if len(sys.argv) in (3, 4) and sys.argv[1] == "--check-vulkan":
         if recover_vulkan(Path(sys.argv[2]), os.environ, sys.argv[3] if len(sys.argv) == 4 else None):
-            print("SDL")
+            print("SDL11" if retry_sdl_driver(Path(sys.argv[2]), os.environ) else "SDL")
         return 0
     parser = argparse.ArgumentParser(description=__doc__)
     for path in ("Disc", "DataDirectory", "SetupDirectory"):

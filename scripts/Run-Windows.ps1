@@ -148,7 +148,7 @@ try {
     $env:PS2_JOBS = [string]$Jobs
     & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_SDL_RENDERER', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
         'PS2_SCALE', 'PS2_AUTO_SCALE', 'PS2_NO_VU_THREAD', 'PS2_EARLY_FIFO', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
-        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT',
+        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_HITCH_LOG', 'SDL_RENDER_DRIVER',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $env:GIT_CEILING_DIRECTORIES = $setup
     $git = Join-Path $toolchain 'mingit/cmd/git.exe'
@@ -390,13 +390,18 @@ try {
     }
     if (!$Headless -and !$Presentation) {
         $fallback = & $python -B -I (Join-Path $PSScriptRoot 'Run-PreparedWindows.py') --check-vulkan $logs $RenderScale
-        if ($LASTEXITCODE -eq 0 -and $fallback -eq 'SDL') {
+        if ($LASTEXITCODE -eq 0 -and $fallback -in @('SDL', 'SDL11')) {
+            if ($fallback -eq 'SDL11' -and !$env:SDL_RENDER_DRIVER) {
+                $env:SDL_RENDER_DRIVER = 'direct3d11'
+                Write-Host 'Trying the Direct3D 11 SDL driver after a long display stall.'
+            }
             Write-Host 'Using SDL presentation for Low Spec or Vulkan stall recovery. Use --presentation standard to override.'
             $Presentation = 'SDL'
         }
     }
     if (!$Headless -and $Presentation -eq 'SDL') {
         $env:PS2_SDL_RENDERER = '1'
+        if (!$env:PS2_HITCH_LOG) { $env:PS2_HITCH_LOG = '250' }
         if ($VSync -ne 'Auto') {
             $env:SDL_RENDER_VSYNC = if ($VSync -eq 'On') { '1' } else { '0' }
         }
