@@ -1,5 +1,11 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.14
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.14)
+
+Windows setup now handles square brackets in player data paths. On systems limited to one or two logical processors, native 1x runs without a dedicated VU worker. After a long Vulkan display stall, the next native-scale Windows launch can use SDL presentation automatically. To select it immediately, choose **Window presentation > SDL compatibility**. [Recovery and test details](https://github.com/PipeKnight/sega-rally-2006/blob/v0.1.14/docs/arcade-cpu.md).
+
 ## Changes in v0.1.13
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.13)
