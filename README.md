@@ -1,5 +1,11 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.15
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.15)
+
+Windows setup and direct play now restore a missing libwinpthread-1.dll from the local toolchain for runners built with RetroAchievements. The repair retries brief file locks. Diagnostic logs capture graphics stalls and audio interruptions. Keep your existing data folder and saves when updating. At 1x on Windows with three or four logical processors available, the game now runs vector work without a separate VU thread. This was already enabled for one and two processors.
+
 ## Changes in v0.1.14
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.14)
