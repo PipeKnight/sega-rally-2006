@@ -30,7 +30,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'setup-22'
+$runnerRevision = 'setup-23'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = Join-Path $setup 'portable'
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -203,7 +203,8 @@ try {
         'ps2-native-recomp-z-zzzzz-live-camera-header.patch',
         'ps2-native-recomp-z-zzzzzz-achievements.patch',
         'ps2-native-recomp-z-zzzzzzz-mipmap-warmup.patch',
-        'ps2-native-recomp-z-zzzzzzzz-arcade-pacing.patch')
+        'ps2-native-recomp-z-zzzzzzzz-arcade-pacing.patch',
+        'ps2-native-recomp-z-zzzzzzzzz-audio-drain.patch')
 
     # Later patches edit lines added by earlier ones. Check the stack in reverse
     # on private copies, leaving the installed sources intact even on failure.
@@ -414,7 +415,7 @@ try {
         $env:PS2_AUTO_SCALE = if ($RenderScale -eq 'auto') { '1' } else { '0' }
         $env:PS2_SCALE = if ($RenderScale -eq 'auto') { '2' } else { $RenderScale }
     }
-    # Match the prepared launcher on CPU-constrained 1x Arcade runs.
+    # Match the prepared launcher for SDL and CPU-constrained 1x Arcade runs.
     if (!$Headless -and (!$env:PS2_SCALE -or $env:PS2_SCALE -eq '1') -and
         (!$env:PS2_AUTO_SCALE -or $env:PS2_AUTO_SCALE -eq '0') -and $null -eq $env:PS2_NO_VU_THREAD) {
         $available = [Environment]::ProcessorCount
@@ -425,7 +426,9 @@ try {
         } catch [ComponentModel.Win32Exception] {
             # Keep the system count if Windows cannot report affinity.
         } finally { $current.Dispose() }
-        if ($available -gt 0 -and $available -le 4) { $env:PS2_NO_VU_THREAD = '1' }
+        if ($env:PS2_SDL_RENDERER -eq '1' -or ($available -gt 0 -and $available -le 4)) {
+            $env:PS2_NO_VU_THREAD = '1'
+        }
     }
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
     if (!$Headless -and $RenderScale -in @('3', '4')) {

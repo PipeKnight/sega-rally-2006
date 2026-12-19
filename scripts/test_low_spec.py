@@ -89,6 +89,18 @@ class LowSpecTests(unittest.TestCase):
                 (folder / f"runner-{n:02}.stderr.log").write_text("[window] presenting through SDL\n")
                 self.assertEqual(recover(folder, env, "1"), n < 8)
 
+    def test_sdl_arcade_worker_at_native_scale(self):
+        for scale in (None, "1"):
+            env = self.launch(scale, cpus=20, presentation="sdl")
+            self.assertEqual(env["PS2_NO_VU_THREAD"], "1")
+            self.assertNotIn("PS2_ONE_THREAD", env)
+        for scale in ("auto", "2", "3", "4"):
+            self.assertNotIn("PS2_NO_VU_THREAD", self.launch(scale, presentation="sdl"))
+        self.assertNotIn("PS2_NO_VU_THREAD", self.launch("1", presentation="standard", cpus=20))
+        self.assertNotIn("PS2_NO_VU_THREAD", self.launch("1", presentation="sdl", headless=True))
+        self.assertEqual(self.launch("1", presentation="sdl",
+                                     overrides={"PS2_NO_VU_THREAD": "0"})["PS2_NO_VU_THREAD"], "0")
+
     def test_arcade_worker_on_small_cpu_sets(self):
         for count in (1, 2, 3, 4):
             for scale in ("1", None):

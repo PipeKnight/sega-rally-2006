@@ -96,3 +96,22 @@ On Windows, Automatic now sends both Low Spec variants through SDL on Vulkan imm
 For the repeated test, use 740 frames, skip the first 40 and compare 699 intervals with the same input. The SDL runs measured 49.30 and 47.50 FPS with longest frames of 45.02 and 49.47 ms. An experiment that submitted smaller batches earlier measured 45.04 and 45.95 FPS between those runs. It was dropped. Other loaded SDL runs were slower. One reported 8.17 seconds of silence over 27.30 seconds of device time while the entire frame trace covered only 19.03 seconds and peaked at 190.08 ms. The gap cannot be assigned to any recorded frame. Capture device start and teardown timestamps before treating it as an in-race stall.
 
 SDL bypasses the observed Vulkan surface wait. CPU time and synchronous downloads still limit Arcade. Do not treat this change as a sustained 60 FPS fix.
+
+## Windows native-scale SDL follow-up, 19 December
+
+The prepared and first-run launchers now run VU1 on the game thread at fixed 1x with SDL presentation. The window thread stays separate. Higher resolution, Auto Scale, explicit overrides and standard presentation on larger CPUs keep their previous policy.
+
+Four 4,200-frame trials on the same Arcade input used a Core i7-12700 with all logical processors available, RTX 4070, Vulkan, SDL output, 640×480, VSync off and no capture. Each measured 61,235,776 shapes over 4,159 intervals after warmup. The audio totals include startup. Stretch seconds count the duration of affected audio, not the length of a pause.
+
+| VU1 | Mean FPS | Lowest rolling 60-frame FPS | p99 ms | Worst ms | Stretch seconds | Audio underruns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Worker | 58.91 | 52.48 | 21.98 | 47.16 | 16.11 | 0 |
+| Inline | 59.90 | 56.18 | 18.31 | 31.03 | 0.83 | 0 |
+| Inline repeat | 58.32 | 49.60 | 21.20 | 24.43 | 16.28 | 0 |
+| Worker repeat | 58.03 | 48.11 | 21.98 | 25.20 | 20.54 | 0 |
+
+Reversing the order preserved a smaller advantage for inline execution. The repeats needed 71.91 and 72.24 seconds for 70 seconds of guest sound. No samples dropped. In the slowest inline repeat window starting at frame 8238, audio pacing waited 0 ms and the window handoff averaged 0.01 ms. Inspect the work before handoff there, including graphics readback and host scheduling. More queued sound alone cannot remove the frame deficit.
+
+The inline run delivered 70 seconds of guest sound over 69.99 seconds of device time. Shorter alternating 899-interval samples overlapped (59.93, 59.95, 59.45 and 59.92 FPS in worker, inline, inline and worker order). The Intel UHD 770 Direct3D 12 test averaged 40.86 FPS. These trials do not establish locked 60 FPS. Background GPU activity varied. Compare rolling frame windows and sound on the same grid before extending this policy to other backends.
+
+For the audio test, inject 1,050 ms in pace at frame 6640 and 1,500 ms between the end of emulation and the window thread join. Before the fix both events registered as underruns. After the fix the real interruption at 6640 still registered. The device faded the last partial buffer and accounted for 1.323 seconds of shutdown separately. The test delay is absent from the patch. This explains a possible source of post-race silence, without establishing the cause of the earlier eight-second observation.
