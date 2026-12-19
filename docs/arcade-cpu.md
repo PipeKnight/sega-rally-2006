@@ -42,3 +42,45 @@ The change reduces processor time at a similar frame rate. One inline Direct3D 1
 ## Remaining checks
 
 Separate Time Trial probes saw isolated presentation stalls around 15.76 seconds with Mailbox and 6.98 seconds with Immediate. Other desktop operations also stalled. Compare the same course and field on Direct3D 12 and Vulkan with presentation timestamps and a full race recording before treating the player's slowdown as resolved. Keep these outliers separate from the CPU comparison. A short race start cannot establish sustained frame pacing.
+
+## Local follow-up after v0.1.15
+
+The audio change borrows the short stall response from Tokyo Xtreme Racer 3. When sound production has been healthy, a late push can spend more of the existing queue after at least 32 ms. The automatic time stretch limit rises from 5x to 8x during this recovery or an Auto Scale transition. This preserves the ordinary buffer size and the existing override. Stretched audio can sound different. A held game still drains the queue.
+
+In a disposable build only, delay the start of pace() by 25 ms every 40 frames before frame 6780, then 125 ms at 6800 and 6950 and 335 ms at 7100 and 7500. Use the same Arcade state, Vulkan and four processors as above. Hold Cross from 6510 through the test. Each run covered 1,280 frames with 17,797,974 shapes across the 1,239 measured intervals.
+
+| Audio policy | Underruns by run | Silence in seconds | Longest frame in ms |
+| --- | --- | --- | --- |
+| Previous | 2 / 2 | 0.17 / 0.15 | 352.32 / 348.44 |
+| Short stall recovery | 0 / 0 | 0.00 / 0.00 | 354.30 / 348.82 |
+
+This protects sound during short interruptions. It does not shorten a blocked frame. A separate 1.2 second Direct3D 12 interruption produced audible-length silence on the baseline. Do not expect this reserve to cover a wait that long.
+
+Repeat with the unmodified timing loop on four processors. Use ABBA order over 1,800 frames at 1x without video capture, hitch tracing, audio push logging or presentation logging. Each sample has 1,759 intervals and 25,155,707 shapes. Neither build exhausted the sound queue. The limited sample and background activity prevent attributing changes in processor use to sound recovery alone.
+
+| Audio policy | Mean FPS | Slowest 60-frame window in FPS | Longest frame in ms | Seconds of stretched playback |
+| --- | --- | --- | --- | --- |
+| Previous | 59.79 / 59.99 | 56.4 / 58.8 | 48.67 / 37.23 | 0.55 / 0.73 |
+| Short stall recovery | 59.99 / 59.99 | 59.0 / 59.9 | 33.84 / 16.85 | 0.28 / 0.00 |
+
+### Eight logical processors
+
+Restore frame 6500 and hold Cross for 1,800 frames from 6510 with affinity 0x5555, Vulkan at 1x and the local audio change. Disable per-picture and audio push logs. Use the frame log with a 45 ms hitch threshold. Compare the two VU settings in ABBA order. Exclude overlapping runs. Each sample has 1,759 intervals and 25,155,707 shapes.
+
+| VU mode | Mean FPS | 95th percentile in ms | Slowest 60-frame window in FPS | CPU ms per frame |
+| --- | --- | --- | --- | --- |
+| Inline | 58.44 / 59.98 | 21.25 / 16.72 | 47.3 / 59.4 | 15.28 / 14.50 |
+| Dedicated | 59.97 / 59.91 | 16.72 / 16.73 | 59.8 / 58.1 | 14.41 / 15.32 |
+
+No run exhausted the queue. An earlier 2,400-frame test showed lower CPU time with inline work but worse minimum windows. Keep the four-processor threshold. A separate experiment reducing the early wake interval from 0.8 to 0.35 ms showed no consistent CPU benefit and was dropped.
+
+### Longer two-processor trial
+
+Use affinity 0x05 and inline VU work with the same Arcade start and held Cross. Keep frame timing enabled and disable capture and detailed tracing. The first 7,200-frame run overlapped other tests at the start. The workload fell to about 193 shapes per frame near frame 10735, so stop the comparison at 10700. Repeat just the first 4,200 frames after the other suites finish. Both measured segments covered 4,159 intervals with 61,235,776 shapes.
+
+| Other tests | Mean FPS | Slowest 60-frame window in FPS | 99th percentile in ms | Longest frame in ms |
+| --- | --- | --- | --- | --- |
+| Active at start | 59.25 | 47.45 | 22.96 | 41.01 |
+| Finished | 59.97 | 58.10 | 16.95 | 48.96 |
+
+Both entire sessions reported zero underruns and zero dropped samples. The isolated 70-second session used time stretching for 0.17 seconds, including 0.02 seconds at the emergency limit. These counters do not establish perceptual quality. The test constrains a desktop processor and does not reproduce the player's hardware or cover a race to the finish.

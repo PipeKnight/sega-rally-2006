@@ -5,7 +5,7 @@ install=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 support="$install/support"
 version=$(<"$support/version.txt")
 revision=157e1781de61c1b338986a8f6350024838c048f1
-runner_revision=setup-21
+runner_revision=setup-22
 
 fail() { local code=$1; shift; printf '%s\n' "$*" >&2; exit "$code"; }
 progress() { printf 'progress %s %s\n' "$1" "$2"; }
@@ -82,7 +82,9 @@ data=$(realpath -- "$data")
 setup=${setup:-"$data/cache/setup"}
 mkdir -p -- "$setup"
 setup=$(realpath -- "$setup")
-backend="$setup/linux-ps2-native-recomp-$revision"
+# Patch sets change independently of the upstream revision. A second disc
+# can reuse the sources, but must never reapply overlapping patches.
+backend="$setup/linux-ps2-native-recomp-$revision-$runner_revision"
 
 exec 9>"$setup/.sr06-linux.lock"
 flock 9
@@ -96,10 +98,23 @@ fi
 if [[ ! -x "$backend/scripts/port.sh" ]]; then
     [[ $direct == 0 ]] || fail 3 'Run --prepare with this disc before using --direct.'
     if [[ $mode == prepare ]]; then echo 'progress 0.05 Preparing the local tools'; fi
-    staging=$(mktemp -d -- "$setup/.sr06-stage.XXXXXXXX")
-    unzip -q "$support/backend.zip" -d "$staging"
-    mv -T -- "$staging/ps2-native-recomp-$revision" "$backend"
-    rmdir -- "$staging"
+    (
+        export LC_ALL=C
+        staging=$(mktemp -d -- "$setup/.sr06-stage.XXXXXXXX")
+        trap '[[ -z $staging ]] || rm -rf -- "$staging"' EXIT
+        export GIT_CEILING_DIRECTORIES="$staging"
+        unzip -q "$support/backend.zip" -d "$staging"
+        cd -- "$staging/ps2-native-recomp-$revision"
+        migration="$support/patches/vu1-migration.diff"
+        if git apply --check --no-index "$migration" 2>/dev/null; then
+            git apply --no-index "$migration"
+        fi
+        for patch in "$support"/patches/*.patch; do
+            git apply --no-index "$patch"
+        done
+        cd -- "$setup"
+        mv -T -- "$staging/ps2-native-recomp-$revision" "$backend"
+    )
 fi
 identity=$(python3 -B -I "$support/Inspect-Disc.py" "$backend" "$disc")
 if [[ $mode == inspect ]]; then printf '%s\n' "$identity"; exit; fi
@@ -110,52 +125,6 @@ ready="$runner_dir/.sr06-ready"
 if [[ ! -x "$runner" || ! -f "$ready" || $(<"$ready") != "$runner_revision" ]]; then
     [[ $direct == 0 ]] || fail 3 'Run --prepare with this disc before using --direct.'
     if [[ $mode == prepare ]]; then echo 'progress 0.15 Building the native runner'; fi
-    migration="$support/patches/vu1-migration.diff"
-    if git -C "$backend" apply --check --no-index "$migration" 2>/dev/null; then
-        git -C "$backend" apply --no-index "$migration"
-    fi
-    for patch in "$support"/patches/*.patch; do
-        # Check the superseding GPU hunks and retain the other extent checks.
-        case "${patch##*/}" in
-            ps2-native-recomp-z-render-extent.patch|ps2-native-recomp-z-readback-limit.patch|ps2-native-recomp-z-zz-display-queue.patch)
-                if git -C "$backend" apply --reverse --check --no-index "$support/patches/ps2-native-recomp-z-zzz-vector-and-fields.patch" >/dev/null 2>&1; then
-                    if [[ ${patch##*/} != ps2-native-recomp-z-render-extent.patch ]] ||
-                        git -C "$backend" apply --reverse --check --no-index --exclude=runtime/src/gs/gpu/gpu.cpp "$patch" >/dev/null 2>&1; then
-                        continue
-                    fi
-                fi
-                ;;
-        esac
-        # The camera patch extends both display hooks.
-        if [[ ${patch##*/} == ps2-native-recomp-display.patch ]] &&
-            git -C "$backend" apply --reverse --check --no-index "$support/patches/ps2-native-recomp-z-wide-camera.patch" >/dev/null 2>&1; then
-            continue
-        fi
-        # The SDL condition supersedes the original window hook only.
-        if [[ ${patch##*/} == ps2-native-recomp-z-auto-scale.patch ]] &&
-            git -C "$backend" apply --reverse --check --no-index "$support/patches/ps2-native-recomp-z-sdl-auto-scale.patch" >/dev/null 2>&1 &&
-            git -C "$backend" apply --reverse --check --no-index --exclude=host/window.cpp "$patch" >/dev/null 2>&1; then
-            continue
-        fi
-        # The final tempo guard supersedes part of the original stall patch.
-        if [[ ${patch##*/} == ps2-native-recomp-z-audio-stall.patch ]] &&
-            git -C "$backend" apply --reverse --check --no-index "$support/patches/ps2-native-recomp-z-audio-tempo.patch" >/dev/null 2>&1; then
-            continue
-        fi
-        # The USB extension changes the window hooks made by both pad patches.
-        if [[ $patch == */ps2-native-recomp-racing-triggers.patch || $patch == */ps2-native-recomp-wheel.patch ]] &&
-            git -C "$backend" apply --reverse --check --no-index "$support/patches/ps2-native-recomp-wheel2-feedback.patch" >/dev/null 2>&1; then
-            continue
-        fi
-        # Wheel support extends the trigger mapping in poll_port.
-        if [[ $patch == */ps2-native-recomp-racing-triggers.patch ]] &&
-            git -C "$backend" apply --reverse --check --no-index "$support/patches/ps2-native-recomp-wheel.patch" >/dev/null 2>&1; then
-            continue
-        fi
-        if ! git -C "$backend" apply --reverse --check --no-index "$patch" >/dev/null 2>&1; then
-            git -C "$backend" apply --no-index "$patch"
-        fi
-    done
     export PS2_JOBS=${PS2_JOBS:-8}
     "$backend/scripts/port.sh" "$slot" "$disc" --native-only --no-explore </dev/null
     [[ -x "$runner" ]] || fail 3 'Native runner build failed.'
