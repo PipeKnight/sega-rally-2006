@@ -89,6 +89,54 @@ def report_video(log_path, requested):
             pass  # A closed launcher console must not change the runner status.
 
 
+def recover_vulkan(logs, env, scale):
+    """Retry native-scale Vulkan through SDL after a major swapchain stall."""
+    if scale not in ("1", "low-spec", "low-spec-single", None, ""):
+        return False
+    if not scale and (env.get("PS2_SCALE", "1") != "1" or env.get("PS2_AUTO_SCALE", "0") != "0"):
+        return False
+    backend = env.get("PS2_GPU_BACKEND", "").lower()
+    if backend not in ("", "vulkan") or "PS2_SDL_RENDERER" in env:
+        return False
+    try:
+        # Runner names are timestamped. Retry standard output after eight sessions.
+        recent = sorted(logs.glob("runner-*.stderr.log"), reverse=True)[:8]
+    except OSError:
+        return False
+    for path in recent:
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                start = stream.read(65536)
+                # The older Windows launcher could write redirected stderr as UTF-16.
+                wide = start.startswith(b"\xff\xfe")
+                if wide:
+                    start = start.decode("utf-16", "ignore").encode()
+                if b"[window] presenting through WebGPU" not in start:
+                    continue
+                api = re.search(rb"(?m)^\[gpu\] graphics API: Vulkan\b(.*)$", start)
+                if not api or b"[video] render 1x " not in start:
+                    continue
+                if not backend and b"asked for by PS2_GPU_BACKEND" in api[1]:
+                    continue
+                # Check both ends of a long session without reading an unlimited file.
+                size = stream.seek(0, 2)
+                stream.seek(max(0, size - 524288))
+                tail = stream.read(524288)
+                if wide:
+                    tail = tail.decode("utf-16-le", "ignore").encode()
+        except OSError:
+            continue
+        stalls = re.finditer(
+            rb"(?m)^\[present\] (?:submitting and presenting a picture took |"
+            rb"getting the next screen picture: status [^\r\n]{1,60} after )([0-9]{1,9}) ms ",
+            start + b"\n" + tail)
+        # A newer clean standard run supersedes older stalls.
+        return any(int(event[1]) >= 1000 for event in stalls)
+    return False
+
+
 def available_processors():
     """Count the CPUs available to the Windows process, including affinity limits."""
     if sys.platform == "win32":
@@ -126,6 +174,9 @@ def launch(args, disc, backend, identity, slot):
     if not args.Headless and args.VSync != "auto":
         env["PS2_PRESENT_MODE"] = "fifo" if args.VSync == "on" else "immediate"
     presentation = getattr(args, "Presentation", None)
+    if not args.Headless and not presentation and recover_vulkan(logs, env, args.RenderScale):
+        print("Previous Vulkan frame stalled. Using SDL presentation. Use --presentation standard to retry.")
+        presentation = "sdl"
     if not args.Headless and presentation == "sdl":
         env["PS2_SDL_RENDERER"] = "1"
     elif presentation == "standard":
@@ -187,6 +238,10 @@ def launch(args, disc, backend, identity, slot):
 
 
 def main():
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "--check-vulkan":
+        if recover_vulkan(Path(sys.argv[2]), os.environ, sys.argv[3] if len(sys.argv) == 4 else None):
+            print("SDL")
+        return 0
     parser = argparse.ArgumentParser(description=__doc__)
     for path in ("Disc", "DataDirectory", "SetupDirectory"):
         parser.add_argument(f"-{path}", required=True, type=Path)

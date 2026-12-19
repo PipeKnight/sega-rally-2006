@@ -146,7 +146,7 @@ try {
 
     $env:MSYSTEM = 'MINGW64'
     $env:PS2_JOBS = [string]$Jobs
-    & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
+    & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_SDL_RENDERER', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
         'PS2_SCALE', 'PS2_AUTO_SCALE', 'PS2_NO_VU_THREAD', 'PS2_EARLY_FIFO', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
         'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
@@ -382,6 +382,13 @@ try {
     if (!$env:PS2_LANGUAGE) { $env:PS2_LANGUAGE = '1' }
     if (!$Headless -and $VSync -ne 'Auto') {
         $env:PS2_PRESENT_MODE = if ($VSync -eq 'On') { 'fifo' } else { 'immediate' }
+    }
+    if (!$Headless -and !$Presentation) {
+        $fallback = & $python -B -I (Join-Path $PSScriptRoot 'Run-PreparedWindows.py') --check-vulkan $logs $RenderScale
+        if ($LASTEXITCODE -eq 0 -and $fallback -eq 'SDL') {
+            Write-Host 'Previous Vulkan frame stalled. Using SDL presentation. Use --presentation standard to retry.'
+            $Presentation = 'SDL'
+        }
     }
     if (!$Headless -and $Presentation -eq 'SDL') {
         $env:PS2_SDL_RENDERER = '1'

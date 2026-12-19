@@ -10,11 +10,15 @@ from unittest.mock import patch
 
 
 class LowSpecTests(unittest.TestCase):
-    def launch(self, scale, size=None, fullscreen=False, headless=False, cpus=8, overrides=None):
+    def launch(self, scale, size=None, fullscreen=False, headless=False, cpus=8, overrides=None,
+               presentation="standard", last_log="", vsync="auto"):
         module = runpy.run_path(str(Path(__file__).with_name("Run-PreparedWindows.py")))
         module["launch"].__globals__["available_processors"] = lambda: cpus
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)
+            if last_log:
+                (folder / "logs").mkdir()
+                (folder / "logs/runner-01.stderr.log").write_text(last_log)
             slot = "local-runner"
             build = folder / "build" / f"native-{slot}"
             build.mkdir(parents=True)
@@ -25,14 +29,50 @@ class LowSpecTests(unittest.TestCase):
             compiler.parent.mkdir(parents=True)
             compiler.touch()
             args = SimpleNamespace(SetupDirectory=folder, DataDirectory=folder, ToolsDirectory=None,
-                                   RenderScale=scale, WindowSize=size, Fullscreen=fullscreen, VSync="auto",
-                                   Headless=headless, Presentation="standard", ControllerLayout=None,
+                                   RenderScale=scale, WindowSize=size, Fullscreen=fullscreen, VSync=vsync,
+                                   Headless=headless, Presentation=presentation, ControllerLayout=None,
                                    NoSave=True, FrameLimit=0, Widescreen=False, WideCamera=False)
             identity = dict(serial="TEST-00000", version="1.00", video="NTSC")
             with patch.dict(os.environ, overrides or {}, clear=True), patch("builtins.print"), patch.object(
                     subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
                 self.assertEqual(module["launch"](args, folder / "game.iso", folder, identity, slot), 0)
                 return run.call_args.kwargs["env"]
+
+    def test_vulkan_recovery_honors_user_settings(self):
+        log = ("[gpu] graphics API: Vulkan\n[window] presenting through WebGPU\n"
+               "[video] render 1x 512x480\n"
+               "[present] submitting and presenting a picture took 15748 ms (slow 1)\n")
+        for scale in ("1", "low-spec", "low-spec-single", None):
+            env = self.launch(scale, presentation=None, last_log=log, vsync="on")
+            self.assertEqual(env["PS2_SDL_RENDERER"], "1")
+            self.assertEqual(env["SDL_RENDER_VSYNC"], "1")
+        for scale in ("auto", "2", "3", "4"):
+            self.assertNotIn("PS2_SDL_RENDERER", self.launch(scale, presentation=None, last_log=log))
+        self.assertNotIn("PS2_SDL_RENDERER", self.launch("1", last_log=log))
+        for args in (dict(headless=True), dict(overrides={"PS2_GPU_BACKEND": "dx12"})):
+            self.assertNotIn("PS2_SDL_RENDERER", self.launch("1", presentation=None, last_log=log, **args))
+        for other in ("Vulkan", "WebGPU", "render 1x", "15748"):
+            clean = log.replace(other, "999")
+            self.assertNotIn("PS2_SDL_RENDERER", self.launch("1", presentation=None, last_log=clean))
+
+    def test_vulkan_recovery_history(self):
+        recover = runpy.run_path(str(Path(__file__).with_name("Run-PreparedWindows.py")))["recover_vulkan"]
+        header = ("[gpu] graphics API: Vulkan (asked for by PS2_GPU_BACKEND)\n"
+                  "[window] presenting through WebGPU\n[video] render 1x 512x480\n")
+        delay = "[present] getting the next screen picture: status SuccessOptimal after 12001 ms (problem 1)\n"
+        env = {"PS2_GPU_BACKEND": "Vulkan"}
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            old = folder / "runner-00.stderr.log"
+            old.write_text(header + "other\n" * 100000 + delay, encoding="utf-16")
+            self.assertTrue(recover(folder, env, "1"))
+            self.assertFalse(recover(folder, {}, "1"))
+            fresh = folder / "runner-01.stderr.log"
+            fresh.write_text(header)
+            self.assertFalse(recover(folder, env, "1"))
+            for n in range(1, 9):
+                (folder / f"runner-{n:02}.stderr.log").write_text("[window] presenting through SDL\n")
+                self.assertEqual(recover(folder, env, "1"), n < 8)
 
     def test_arcade_worker_on_small_cpu_sets(self):
         for count in (1, 2):

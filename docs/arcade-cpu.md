@@ -18,6 +18,14 @@ Each cell contains two runs. FPS uses elapsed time across 469 frame intervals af
 
 The longer two-processor baseline averaged about 15,528 shapes per Arcade frame and 7,660 in Time Trial. Both ran near 60 FPS. Course sections differed, so this cannot isolate the cost of opponents. The two-processor change reduces CPU time while keeping throughput. Four processors already sustained the target, so that default stays unchanged.
 
+## Vulkan recovery in v0.1.14
+
+On Windows at native scale or Low Spec, the launcher checks the last eight runner logs for the most recent matching standard Vulkan session. A screen acquisition or submission and presentation delay of at least one second selects SDL presentation on the next launch. The game can keep rendering on Vulkan. SDL bypasses the WebGPU surface that stalled. The launcher checks the start and end of each log, so a stall buried in a long diagnostic trace may go undetected.
+
+To bypass that surface before the first stall, select **Window presentation > SDL compatibility** or use `--presentation sdl`. To retry the original path explicitly, use `--presentation standard`. A clean standard Vulkan log takes priority over an older stall. Explicit Direct3D 12, higher scales, Auto Scale and headless runs skip the recovery check. This does not change saves, affinity or the graphics driver.
+
+The two original Time Trial logs reported 15,748 ms and 6,961 ms inside the submit and present interval. The per-picture breakdown pointed to presentation. Both logs selected recovery. A controlled test delayed surface acquisition by 12 seconds on picture 348. Arcade and Time Trial both reproduced an audio underrun and a 12-second frame with the default surface. SDL kept the Vulkan renderer and avoided this test hook in both runs. Both measured 59.89 FPS with zero underruns. Without injection, the paired native-scale Arcade runs measured 59.95 FPS with each output. This shows the affected surface can be bypassed. It does not identify a driver fault or prevent the first stall.
+
 ## Remaining checks
 
 Separate Time Trial probes saw isolated presentation stalls around 15.76 seconds with Mailbox and 6.98 seconds with Immediate. Other desktop operations also stalled. Compare the same course and field on Direct3D 12 and Vulkan with presentation timestamps and a full race recording before treating the player's slowdown as resolved. Keep these outliers separate from the CPU comparison. A short race start cannot establish sustained frame pacing.
