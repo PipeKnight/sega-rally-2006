@@ -175,7 +175,7 @@ def report_video(log_path, requested):
 
 
 def recover_vulkan(logs, env, scale):
-    """Retry native-scale Vulkan through SDL after a major swapchain stall."""
+    """Select SDL for Low Spec or after a major native-scale Vulkan stall."""
     if scale not in ("1", "low-spec", "low-spec-single", None, ""):
         return False
     if not scale and (env.get("PS2_SCALE", "1") != "1" or env.get("PS2_AUTO_SCALE", "0") != "0"):
@@ -183,6 +183,10 @@ def recover_vulkan(logs, env, scale):
     backend = env.get("PS2_GPU_BACKEND", "").lower()
     if backend not in ("", "vulkan") or "PS2_SDL_RENDERER" in env:
         return False
+    # In Low Spec, keep the Vulkan renderer but avoid the swapchain that
+    # stalled before a prior log could trigger recovery on the next launch.
+    if scale in ("low-spec", "low-spec-single"):
+        return True
     try:
         # Runner names are timestamped. Retry standard output after eight sessions.
         recent = sorted(logs.glob("runner-*.stderr.log"), reverse=True)[:8]
@@ -262,7 +266,7 @@ def launch(args, disc, backend, identity, slot):
         env["PS2_PRESENT_MODE"] = "fifo" if args.VSync == "on" else "immediate"
     presentation = getattr(args, "Presentation", None)
     if not args.Headless and not presentation and recover_vulkan(logs, env, args.RenderScale):
-        print("Previous Vulkan frame stalled. Using SDL presentation. Use --presentation standard to retry.")
+        print("Using SDL presentation for Low Spec or Vulkan stall recovery. Use --presentation standard to override.")
         presentation = "sdl"
     if not args.Headless and presentation == "sdl":
         env["PS2_SDL_RENDERER"] = "1"

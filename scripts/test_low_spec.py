@@ -56,6 +56,20 @@ class LowSpecTests(unittest.TestCase):
             clean = log.replace(other, "999")
             self.assertNotIn("PS2_SDL_RENDERER", self.launch("1", presentation=None, last_log=clean))
 
+    def test_first_low_spec_launch_bypasses_vulkan_surface(self):
+        for scale in ("low-spec", "low-spec-single"):
+            for backend in ("", "vulkan"):
+                env = self.launch(scale, presentation=None, overrides={"PS2_GPU_BACKEND": backend},
+                                  vsync="off")
+                self.assertEqual(env["PS2_SDL_RENDERER"], "1")
+                self.assertEqual(env["SDL_RENDER_VSYNC"], "0")
+            for opts in (dict(headless=True), dict(overrides={"PS2_GPU_BACKEND": "dx12"})):
+                self.assertNotIn("PS2_SDL_RENDERER", self.launch(scale, presentation=None, **opts))
+            self.assertNotIn("PS2_SDL_RENDERER", self.launch(scale, presentation="standard"))
+            self.assertEqual(self.launch(scale, presentation=None, overrides={"PS2_SDL_RENDERER": "0"})
+                             ["PS2_SDL_RENDERER"], "0")
+        self.assertNotIn("PS2_SDL_RENDERER", self.launch("1", presentation=None))
+
     def test_vulkan_recovery_history(self):
         recover = runpy.run_path(str(Path(__file__).with_name("Run-PreparedWindows.py")))["recover_vulkan"]
         header = ("[gpu] graphics API: Vulkan (asked for by PS2_GPU_BACKEND)\n"

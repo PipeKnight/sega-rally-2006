@@ -84,3 +84,15 @@ Use affinity 0x05 and inline VU work with the same Arcade start and held Cross. 
 | Finished | 59.97 | 58.10 | 16.95 | 48.96 |
 
 Both entire sessions reported zero underruns and zero dropped samples. The isolated 70-second session used time stretching for 0.17 seconds, including 0.02 seconds at the emergency limit. These counters do not establish perceptual quality. The test constrains a desktop processor and does not reproduce the player's hardware or cover a race to the finish.
+
+## v0.1.16 and issue #4
+
+The [latest player report](https://github.com/PipeKnight/sega-rally-2006/issues/4) puts Arcade at 45–55 FPS with Time Trial nearly perfect. The following Windows test uses the same Arcade start as above with affinity 0x30000 and a 640×480 window. It measures two efficiency cores on a desktop CPU, not the player's system.
+
+One direct Vulkan run spent 18,278.5 ms inside present, with only 0.1 ms in acquisition and 0.9 ms in submission. Another test with experimental graphics scheduling spent 4,779.1 ms in present. The first run logged 18.09 seconds of silence. Waiting until the next launch to avoid this path still exposes the player to the first freeze.
+
+On Windows, Automatic now sends both Low Spec variants through SDL on Vulkan immediately. Rendering stays on the GPU. Standard explicitly opts out and SDL compatibility forces that output. The previous log-based recovery remains for regular 1x. The normal renderer and the game clock have not changed.
+
+For the repeated test, use 740 frames, skip the first 40 and compare 699 intervals with the same input. The SDL runs measured 49.30 and 47.50 FPS with longest frames of 45.02 and 49.47 ms. An experiment that submitted smaller batches earlier measured 45.04 and 45.95 FPS between those runs. It was dropped. Other loaded SDL runs were slower. One reported 8.17 seconds of silence over 27.30 seconds of device time while the entire frame trace covered only 19.03 seconds and peaked at 190.08 ms. The gap cannot be assigned to any recorded frame. Capture device start and teardown timestamps before treating it as an in-race stall.
+
+SDL bypasses the observed Vulkan surface wait. CPU time and synchronous downloads still limit Arcade. Do not treat this change as a sustained 60 FPS fix.

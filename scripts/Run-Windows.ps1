@@ -389,7 +389,7 @@ try {
     if (!$Headless -and !$Presentation) {
         $fallback = & $python -B -I (Join-Path $PSScriptRoot 'Run-PreparedWindows.py') --check-vulkan $logs $RenderScale
         if ($LASTEXITCODE -eq 0 -and $fallback -eq 'SDL') {
-            Write-Host 'Previous Vulkan frame stalled. Using SDL presentation. Use --presentation standard to retry.'
+            Write-Host 'Using SDL presentation for Low Spec or Vulkan stall recovery. Use --presentation standard to override.'
             $Presentation = 'SDL'
         }
     }

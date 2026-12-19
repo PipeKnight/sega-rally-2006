@@ -99,6 +99,8 @@ I compared a race camera at 21:9 with the same scene at 4:3 on Windows. Menus, r
 
 ## Window presentation
 
+On Windows, **Automatic** uses SDL from the first launch of either Low Spec mode with the default Vulkan backend. This avoids a long wait inside Vulkan presentation on affected PCs. At native 1× outside Low Spec it switches to SDL after a previous Vulkan stall. **Standard** explicitly disables this automatic choice. A forced Direct3D 12 backend keeps its existing behavior.
+
 If the first few frames stall on Windows, try **Window presentation → SDL compatibility** in RecompLauncher or launch with `--presentation sdl`. The GPU still renders the game. SDL handles the final window copy, which can add overhead. Compare the same section at 1× first. Choose **Standard** or `--presentation standard` to return to direct presentation.
 
 Use `--vsync auto` for the default, `--vsync on` to request synchronization or `--vsync off` to request immediate output. The display driver may override the request. This setting preserves the original game speed.
