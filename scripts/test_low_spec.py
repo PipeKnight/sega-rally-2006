@@ -28,6 +28,7 @@ class LowSpecTests(unittest.TestCase):
             compiler = folder / "portable/llvm-mingw/bin/clang++.exe"
             compiler.parent.mkdir(parents=True)
             compiler.touch()
+            compiler.with_name("libwinpthread-1.dll").write_bytes(b"fixture")
             args = SimpleNamespace(SetupDirectory=folder, DataDirectory=folder, ToolsDirectory=None,
                                    RenderScale=scale, WindowSize=size, Fullscreen=fullscreen, VSync=vsync,
                                    Headless=headless, Presentation=presentation, ControllerLayout=None,
