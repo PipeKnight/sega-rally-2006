@@ -76,13 +76,13 @@ class LowSpecTests(unittest.TestCase):
                 self.assertEqual(recover(folder, env, "1"), n < 8)
 
     def test_arcade_worker_on_small_cpu_sets(self):
-        for count in (1, 2):
+        for count in (1, 2, 3, 4):
             for scale in ("1", None):
                 env = self.launch(scale, cpus=count)
                 self.assertEqual(env["PS2_NO_VU_THREAD"], "1")
                 self.assertNotIn("PS2_ONE_THREAD", env)
                 self.assertNotIn("PS2_WINDOW_SIZE", env)
-        for count in (0, 3, 8):
+        for count in (0, 5, 8):
             self.assertNotIn("PS2_NO_VU_THREAD", self.launch("1", cpus=count))
         for scale in ("auto", "2", "3", "4"):
             self.assertNotIn("PS2_NO_VU_THREAD", self.launch(scale, cpus=1))
@@ -122,7 +122,20 @@ $env:PS2_AUTO_SCALE = '1'
 Test-WorkerSelection
 if ($env:PS2_NO_VU_THREAD) { throw 'Auto scale' }
 & $env:PY_PROBE -B -c "import runpy,sys; assert runpy.run_path(sys.argv[1])['available_processors']()==1" $env:PREPARED
-exit $LASTEXITCODE
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+$env:PS2_AUTO_SCALE = '0'
+$mask = 0L
+$remaining = $allowed
+for ($n = 1; $n -le 5 -and $remaining; $n++) {
+    $lowest = $remaining -band (-$remaining)
+    $mask = $mask -bor $lowest
+    $remaining = $remaining -bxor $lowest
+    $self.ProcessorAffinity = [IntPtr]$mask
+    $env:PS2_NO_VU_THREAD = $null
+    Test-WorkerSelection
+    if (($env:PS2_NO_VU_THREAD -eq '1') -ne ($n -le 4)) { throw "CPU budget $n" }
+}
+exit 0
 """
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],

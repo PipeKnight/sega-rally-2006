@@ -242,10 +242,10 @@ def launch(args, disc, backend, identity, slot):
         env["PS2_AUTO_SCALE"] = "1" if args.RenderScale == "auto" else "0"
         env["PS2_SCALE"] = "2" if args.RenderScale == "auto" else args.RenderScale
     # Arcade spends more time on geometry. Avoid scheduling a separate VU worker
-    # when only one or two logical processors are available for the whole game.
+    # on up to four logical processors at native resolution.
     if (not args.Headless and env.get("PS2_SCALE", "1") == "1"
             and env.get("PS2_AUTO_SCALE", "0") == "0" and "PS2_NO_VU_THREAD" not in env
-            and 0 < available_processors() <= 2):
+            and 0 < available_processors() <= 4):
         env["PS2_NO_VU_THREAD"] = "1"
     if args.ControllerLayout:
         env["PS2_PAD_PROFILE"] = args.ControllerLayout

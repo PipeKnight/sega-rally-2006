@@ -2,7 +2,7 @@
 
 [Issue #3](https://github.com/PipeKnight/sega-rally-2006/issues/3) reports about 40 FPS in Arcade and almost 60 in Time Trial. The local comparison found additional work in Arcade but did not reproduce a sustained 40 FPS on this PC.
 
-Both Windows launch paths now run vector work without a dedicated VU thread for interactive native 1x play when the process has access to only one or two logical processors. This applies to all modes on that configuration. It does not change affinity, physics, the timing target or picture size. Low Spec already selects this behavior. The new heuristic leaves Auto Scale, higher fixed scales, headless runs and explicit PS2_NO_VU_THREAD settings alone.
+Both Windows launch paths now run vector work without a dedicated VU thread for interactive native 1x play when the process has access to one to four logical processors. This applies to all modes on that configuration. It does not change affinity, physics, the timing target or picture size. Low Spec already selects this behavior. The new heuristic leaves Auto Scale, higher fixed scales, headless runs and explicit PS2_NO_VU_THREAD settings alone.
 
 ## Reproduction on 2026-12-19
 
@@ -25,6 +25,19 @@ On Windows at native scale or Low Spec, the launcher checks the last eight runne
 To bypass that surface before the first stall, select **Window presentation > SDL compatibility** or use `--presentation sdl`. To retry the original path explicitly, use `--presentation standard`. A clean standard Vulkan log takes priority over an older stall. Explicit Direct3D 12, higher scales, Auto Scale and headless runs skip the recovery check. This does not change saves, affinity or the graphics driver.
 
 The two original Time Trial logs reported 15,748 ms and 6,961 ms inside the submit and present interval. The per-picture breakdown pointed to presentation. Both logs selected recovery. A controlled test delayed surface acquisition by 12 seconds on picture 348. Arcade and Time Trial both reproduced an audio underrun and a 12-second frame with the default surface. SDL kept the Vulkan renderer and avoided this test hook in both runs. Both measured 59.89 FPS with zero underruns. Without injection, the paired native-scale Arcade runs measured 59.95 FPS with each output. This shows the affected surface can be bypassed. It does not identify a driver fault or prevent the first stall.
+
+## Four-processor comparison for v0.1.15
+
+Use the same Arcade setup above with affinity 0x55. Extend Cross to 1,600 frames and run through frame 8000. Compare 1,459 intervals per run in ABBA order, first with a dedicated VU worker and then with inline VU work. For Direct3D 12, verify the log selects DXC with both compiler DLLs beside the runner. Repeat in BAAB order. Every measured run processed the same 20,724,280 shapes. Other QA jobs were active on this PC.
+
+| Backend | VU worker | Runs | Mean CPU ms | Mean FPS | Longest frame ms | Audio underruns |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Vulkan | Dedicated | 2 | 15.83 | 59.99 | 25.12 | 0 |
+| Vulkan | Inline | 2 | 14.00 | 59.95 | 29.85 | 0 |
+| Direct3D 12 | Dedicated | 4 | 15.72 | 59.71 | 77.36 | 0 |
+| Direct3D 12 | Inline | 4 | 14.19 | 59.71 | 80.86 | 1 |
+
+The change reduces processor time at a similar frame rate. One inline Direct3D 12 run logged 0.42 seconds of silence. The repeated pair did not reproduce that interruption. Audio totals cover the whole process, including time outside the frame sample. The 40 FPS report remains open. To compare the old scheduling on the same machine, set PS2_NO_VU_THREAD=0 before launching. Remove the override to restore automatic selection.
 
 ## Remaining checks
 

@@ -424,7 +424,7 @@ try {
         } catch [ComponentModel.Win32Exception] {
             # Keep the system count if Windows cannot report affinity.
         } finally { $current.Dispose() }
-        if ($available -gt 0 -and $available -le 2) { $env:PS2_NO_VU_THREAD = '1' }
+        if ($available -gt 0 -and $available -le 4) { $env:PS2_NO_VU_THREAD = '1' }
     }
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
     if (!$Headless -and $RenderScale -in @('3', '4')) {
