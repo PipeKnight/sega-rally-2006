@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 BACKEND_REVISION = "157e1781de61c1b338986a8f6350024838c048f1"
-RUNNER_REVISION = "setup-26"
+RUNNER_REVISION = "setup-27"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
 INSPECTOR = Path(__file__).with_name("Inspect-Disc.py")
 
@@ -312,7 +312,6 @@ def launch(args, disc, backend, identity, slot):
             print("Trying the Direct3D 11 SDL driver after a long display stall.")
     if not args.Headless and presentation == "sdl":
         env["PS2_SDL_RENDERER"] = "1"
-        env.setdefault("PS2_HITCH_LOG", "250")
     elif presentation == "standard":
         env.pop("PS2_SDL_RENDERER", None)
     if args.RenderScale in ("low-spec", "low-spec-single"):
@@ -345,6 +344,11 @@ def launch(args, disc, backend, identity, slot):
     if not args.Headless and args.RenderScale in ("3", "4", "6", "8"):
         env.setdefault("PS2_TILE_THREAD", "1")
         env.setdefault("PS2_GPU_SUBMIT_THREAD", "1")
+    if not args.Headless and presentation == "sdl" and "PS2_HITCH_LOG" not in env:
+        if env.get("PS2_GPU_SUBMIT_THREAD") in ("1", "2"):
+            env.setdefault("PS2_SDL_TIMING", "1")
+        else:
+            env["PS2_HITCH_LOG"] = "250"
     if getattr(args, "RoadFilter", None):
         env["PS2_ROAD_AF"] = "0" if args.RoadFilter == "off" else args.RoadFilter
     if getattr(args, "MipFilter", None):

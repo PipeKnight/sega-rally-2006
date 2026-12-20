@@ -158,3 +158,32 @@ Reversing the order preserved a smaller advantage for inline execution. The repe
 The inline run delivered 70 seconds of guest sound over 69.99 seconds of device time. Shorter alternating 899-interval samples overlapped (59.93, 59.95, 59.45 and 59.92 FPS in worker, inline, inline and worker order). The Intel UHD 770 Direct3D 12 test averaged 40.86 FPS. These trials do not establish locked 60 FPS. Background GPU activity varied. Compare rolling frame windows and sound on the same grid before extending this policy to other backends.
 
 For the audio test, inject 1,050 ms in pace at frame 6640 and 1,500 ms between the end of emulation and the window thread join. Before the fix both events registered as underruns. After the fix the real interruption at 6640 still registered. The device faded the last partial buffer and accounted for 1.323 seconds of shutdown separately. The test delay is absent from the patch. This explains a possible source of post-race silence, without establishing the cause of the earlier eight-second observation.
+
+## Verify the submission worker in the running game
+
+On Windows the SDL launcher requested both a worker and PS2_HITCH_LOG=250.
+The GPU backend serializes submissions during full hitch tracing, even when
+PS2_GPU_SUBMIT_THREAD=1 is present. Setup 27 adds a separate timer for SDL
+upload, draw, present and readback. With a worker selected, the launcher sets
+PS2_SDL_TIMING=1 instead of adding full tracing. SDL stalls of at least 250 ms
+still produce the messages used for driver recovery. Explicit PS2_HITCH_LOG
+takes priority and can still disable the worker by design.
+
+To reproduce, use the warmed SLPM-66212 Arcade checkpoint above, Low Spec,
+Vulkan, SDL, inline VU1, 640×480 and PS2_GPU_WGPU_TIME=60. Alternate the old
+and new logging options on identical input. Check for **on the submit thread**
+and a positive jobs count in the timing lines. Merely checking the environment
+is insufficient. Confirm the SDL driver line as well.
+
+| Fields | CPU affinity | Full tracing, Hz | SDL timing only, Hz |
+|---|---|---|---|
+| 630 | Four efficiency cores | 14.77, 23.40 | 25.30, 19.75 |
+| 630 | Unrestricted | 35.21 | 37.02 |
+| 800 | Unrestricted | 35.20 | 40.31 |
+
+The full trace runs reported no worker jobs. SDL-only timing recorded about
+two per field. The first restricted baseline suffered long scheduling pauses
+and eight underruns. Do not use it to predict speedup. The unrestricted 800-field
+pair had no dry events. Its slowest rolling 60-field interval improved from
+29.65 to 35.66 Hz. The device was an RTX 4070 under variable desktop load.
+Sustained full speed on a handheld remains unverified.

@@ -10,6 +10,20 @@ from unittest.mock import patch
 
 
 class LowSpecTests(unittest.TestCase):
+    def test_sdl_timing_does_not_disable_async_submit(self):
+        for scale in ("low-spec", "4"):
+            env = self.launch(scale, presentation="sdl")
+            self.assertEqual(env["PS2_GPU_SUBMIT_THREAD"], "1")
+            self.assertNotIn("PS2_HITCH_LOG", env)
+            self.assertEqual(env["PS2_SDL_TIMING"], "1")
+        env = self.launch("low-spec", presentation=None)
+        self.assertNotIn("PS2_HITCH_LOG", env)
+        self.assertEqual(env["PS2_SDL_TIMING"], "1")
+        debug = self.launch("low-spec", presentation=None, overrides={"PS2_HITCH_LOG": "75"})
+        self.assertEqual(debug["PS2_HITCH_LOG"], "75")
+        self.assertNotIn("PS2_SDL_TIMING", debug)
+        self.assertEqual(self.launch("low-spec", presentation=None, cpus=2)["PS2_HITCH_LOG"], "250")
+
     def test_submit_budget(self):
         key = "PS2_GPU_SUBMIT_THREAD"
         def mode(scale="low-spec", presentation=None, **kw):
