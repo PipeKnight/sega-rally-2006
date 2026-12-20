@@ -25,7 +25,7 @@ internal static class SegaRally2006Recomp
         "              [--prepare | --inspect-disc | --direct]\n" +
         "              [--fullscreen | --windowed] [--widescreen] [--wide-camera]\n" +
         "              [--presentation standard|sdl]\n" +
-        "              [--window-size WIDTHxHEIGHT] [--render-scale 1..4|auto|low-spec|low-spec-single] [--vsync auto|on|off]\n" +
+        "              [--road-filter off|2|4] [--mip-filter guest|base|blend] [--window-size WIDTHxHEIGHT] [--render-scale 1..4|6|8|auto|low-spec|low-spec-single] [--vsync auto|on|off]\n" +
         "              [--controller-layout classic|racing-triggers|wheel]\n" +
         "              [--frame-limit N] [--headless] [--no-save]\n\n" +
         "Choose a retail PlayStation 2 ISO. The launcher builds the runner locally.\n" +
@@ -88,6 +88,16 @@ internal static class SegaRally2006Recomp
                     if (presentation != "standard" && presentation != "sdl")
                         throw new ArgumentException("Presentation must be standard or sdl.");
                     AddOption(options, "-Presentation", presentation);
+                    break;
+                case "--road-filter":
+                    string road = Value(args, ref i);
+                    if (road != "off" && road != "2" && road != "4") throw new ArgumentException("Choose --road-filter off, 2 or 4.");
+                    AddOption(options, "-RoadFilter", road);
+                    break;
+                case "--mip-filter":
+                    string mip = Value(args, ref i);
+                    if (mip != "guest" && mip != "base" && mip != "blend") throw new ArgumentException("Choose --mip-filter guest, base or blend.");
+                    AddOption(options, "-MipFilter", mip);
                     break;
                 case "--render-scale": AddOption(options, "-RenderScale", Value(args, ref i)); break;
                 case "--controller-layout":
