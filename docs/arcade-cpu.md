@@ -1,5 +1,15 @@
 # Arcade CPU scheduling on Windows
 
+## Accelerating during setup
+
+The SLPM-66212 version 1.00 primer now holds Cross from field 10650 through 12849 and stops at 13000. The v3 marker invalidates the previous stationary primer once. The additional input runs on an isolated card. Other disc revisions keep the existing fallback.
+
+Run the opening primer with an empty cache. To check **VU1** independently, use the same local runner in both comparisons and skip the VU0 relink on the QA copy. Load the Arcade checkpoint before field 6502 with a separate copy of the newly prepared cache. Press Cross at 6510 for 340 fields. Check the actual number of programs loaded and runtime compilation messages. A library from another generator version can be ignored even when the file is present.
+
+On Windows with Vulkan, SDL and Low Spec, the 11200-field primer loaded 33 programs and the 510-field start still triggered compilation. With the new primer both runs loaded 34 and no compilation was observed. On four efficiency cores mean speed changed from 23.33 to 25.78 Hz. With unrestricted affinity the corresponding figures were 47.28 and 39.80 Hz. Background load varied. These are individual observations, not evidence of a general throughput gain.
+
+The extended check held Cross for 1400 fields during an 1800-field run. The same 34 programs covered the entire segment with no additional compilation. The run averaged 41.71 Hz and the slowest rolling 60-field interval reached 30.79 Hz. The device received 30.03 seconds of game sound in 42.86 seconds without an underrun. Time stretching was still needed. This is a cache coverage fix. Test sustained performance on a handheld separately.
+
 ## Vulkan submissions in Low Spec, 20 December
 
 On Windows, Low Spec with SDL and the default Vulkan preference or an explicit Vulkan selection now submits GPU work on a worker when at least four logical CPUs are available. The process affinity mask takes precedence over the machine count. This leaves the tile builder on the existing path. PS2_GPU_SUBMIT_THREAD=0 opts out. Explicit Direct3D 12, standard presentation, Low Spec Single and headless tests keep their existing behavior. Linux already enables the submission worker in the pinned backend.

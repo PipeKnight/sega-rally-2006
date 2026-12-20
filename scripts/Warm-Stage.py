@@ -40,7 +40,7 @@ def run_bounded(command, work, env, log):
 # The Japanese system-data prompts accept Circle. Arcade accepts Cross.
 # This sequence is only a cache primer. Disc acceptance is independent of it.
 SETUP_INPUT = {
-    ("SLPM-66212", "1.00"): (11200, "--ntsc", (
+    ("SLPM-66212", "1.00"): (13000, "--ntsc", (
         "630:left:12", "850:circle:12", "1650:start:12", "2150:circle:12",
         "2420:left:12", "2640:circle:12", "2900:left:12", "3090:circle:12",
         "3650:circle:12", "4060:start:12", "4350:start:12", "4600:circle:12",
@@ -48,6 +48,9 @@ SETUP_INPUT = {
         "6280:circle:12", "6640:circle:12", "6850:start:12", "7400:right:10",
         "7710:cross:12", "8150:cross:12", "8600:cross:12", "9100:cross:12",
         "9500:cross:12", "10050:cross:12", "10550:cross:12",
+        # Accelerate past the grid. The stationary opening misses one of
+        # Arcade's VU1 programs, leaving it to compile during the first race.
+        "10650:cross:2200",
     )),
 }
 
@@ -94,7 +97,7 @@ def warm(args):
     if (args.serial, args.version) not in SETUP_INPUT:
         return
     cache = args.cache
-    marker = cache / f".easy-setup-opening-v2-{args.version}"
+    marker = cache / f".easy-setup-opening-v3-{args.version}"
     if marker.is_file():
         try:
             files = marker.read_text(encoding="ascii").splitlines()

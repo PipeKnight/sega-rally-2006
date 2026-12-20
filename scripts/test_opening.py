@@ -43,6 +43,24 @@ class OpeningCache(unittest.TestCase):
         frames = int(command[command.index("--frames") + 1])
         log.write_text(f"stopped after {frames} frames", encoding="ascii")
 
+    def test_old_opening_replays_grid_once_in_disposable_profile(self):
+        self.args.cache.mkdir()
+        vu = self.args.cache / "vu"
+        vu.mkdir()
+        old = vu / ("00000001-old" + self.suffix)
+        old.write_bytes(b"old")
+        previous = self.args.cache / f".easy-setup-opening-v2-{self.args.version}"
+        previous.write_text(stage.runner_stamp(self.args.runner) + "\nvu/" + old.name + "\n")
+        with patch.object(stage, "run_bounded", side_effect=self.compile) as run:
+            stage.warm(self.args)
+            stage.warm(self.args)
+        run.assert_called_once()
+        command = run.call_args.args[0]
+        self.assertIn("10650:cross:2200", command)
+        self.assertEqual(command[command.index("--frames") + 1], "13000")
+        self.assertEqual(old.read_bytes(), b"old")
+        self.assertFalse(list(self.base.rglob("*.ps2")))
+
     def test_interrupted_repair_preserves_manual_driver_and_clears_marker(self):
         with patch.object(stage, "run_bounded", side_effect=self.compile):
             stage.warm(self.args)
