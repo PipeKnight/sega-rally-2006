@@ -316,6 +316,13 @@ def launch(args, disc, backend, identity, slot):
     elif presentation == "standard":
         env.pop("PS2_SDL_RENDERER", None)
     if args.RenderScale in ("low-spec", "low-spec-single"):
+        # Overlap Vulkan submissions with Arcade's CPU work. A separate
+        # worker would compete for time on a two-thread laptop.
+        if (args.RenderScale == "low-spec" and not args.Headless
+                and env.get("PS2_SDL_RENDERER") == "1"
+                and env.get("PS2_GPU_BACKEND", "").lower() in ("", "vulkan")
+                and available_processors() >= 4):
+            env.setdefault("PS2_GPU_SUBMIT_THREAD", "1")
         if args.RenderScale == "low-spec-single" and not args.Headless:
             env["PS2_ONE_THREAD"] = "1"
         env.update(PS2_AUTO_SCALE="0", PS2_SCALE="1", PS2_HW_CHECK_THREADS="0", PS2_NO_VU_THREAD="1",

@@ -412,6 +412,8 @@ try {
     } elseif ($Presentation -eq 'Standard') {
         $env:PS2_SDL_RENDERER = $null
     }
+    $parallelSubmit = !$Headless -and $RenderScale -eq 'low-spec' -and $env:PS2_SDL_RENDERER -eq '1' -and
+        (!$env:PS2_GPU_BACKEND -or $env:PS2_GPU_BACKEND -eq 'vulkan') -and $null -eq $env:PS2_GPU_SUBMIT_THREAD
     if ($RenderScale -in @('low-spec', 'low-spec-single')) {
         if ($RenderScale -eq 'low-spec-single' -and !$Headless) { $env:PS2_ONE_THREAD = '1' }
         $RenderScale = '1'
@@ -429,7 +431,7 @@ try {
     }
     # Match the prepared launcher for SDL and CPU-constrained 1x Arcade runs.
     if (!$Headless -and (!$env:PS2_SCALE -or $env:PS2_SCALE -eq '1') -and
-        (!$env:PS2_AUTO_SCALE -or $env:PS2_AUTO_SCALE -eq '0') -and $null -eq $env:PS2_NO_VU_THREAD) {
+        (!$env:PS2_AUTO_SCALE -or $env:PS2_AUTO_SCALE -eq '0') -and ($parallelSubmit -or $null -eq $env:PS2_NO_VU_THREAD)) {
         $available = [Environment]::ProcessorCount
         $current = [Diagnostics.Process]::GetCurrentProcess()
         try {
@@ -438,7 +440,8 @@ try {
         } catch [ComponentModel.Win32Exception] {
             # Keep the system count if Windows cannot report affinity.
         } finally { $current.Dispose() }
-        if ($env:PS2_SDL_RENDERER -eq '1' -or ($available -gt 0 -and $available -le 4)) {
+        if ($parallelSubmit -and $available -ge 4) { $env:PS2_GPU_SUBMIT_THREAD = '1' }
+        if ($null -eq $env:PS2_NO_VU_THREAD -and ($env:PS2_SDL_RENDERER -eq '1' -or ($available -gt 0 -and $available -le 4))) {
             $env:PS2_NO_VU_THREAD = '1'
         }
     }

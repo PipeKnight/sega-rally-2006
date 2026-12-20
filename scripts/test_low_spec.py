@@ -10,6 +10,21 @@ from unittest.mock import patch
 
 
 class LowSpecTests(unittest.TestCase):
+    def test_submit_budget(self):
+        key = "PS2_GPU_SUBMIT_THREAD"
+        def mode(scale="low-spec", presentation=None, **kw):
+            return self.launch(scale, presentation=presentation, **kw).get(key)
+        for n in (4, 8, 16):
+            self.assertEqual(mode(cpus=n), "1")
+        for n in (1, 2, 3):
+            self.assertIsNone(mode(cpus=n))
+        self.assertEqual(mode(overrides={key: "0"}), "0")
+        self.assertIsNone(mode(overrides={"PS2_GPU_BACKEND": "dx12"}, presentation="sdl"))
+        self.assertIsNone(mode("low-spec-single"))
+        self.assertIsNone(mode(presentation="standard"))
+        self.assertIsNone(mode(headless=True))
+        self.assertIsNone(mode("auto"))
+
     def launch(self, scale, size=None, fullscreen=False, headless=False, cpus=8, overrides=None,
                presentation="standard", last_log="", vsync="auto"):
         module = runpy.run_path(str(Path(__file__).with_name("Run-PreparedWindows.py")))
@@ -144,6 +159,7 @@ $self = [Diagnostics.Process]::GetCurrentProcess()
 $allowed = $self.ProcessorAffinity.ToInt64()
 $self.ProcessorAffinity = [IntPtr]($allowed -band (-$allowed))
 $Headless = $false
+$parallelSubmit = $false
 $env:PS2_SCALE = '1'
 $env:PS2_AUTO_SCALE = '0'
 $env:PS2_NO_VU_THREAD = $null

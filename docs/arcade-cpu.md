@@ -1,5 +1,19 @@
 # Arcade CPU scheduling on Windows
 
+## Vulkan submissions in Low Spec, 20 December
+
+On Windows, Low Spec with SDL and the default Vulkan preference or an explicit Vulkan selection now submits GPU work on a worker when at least four logical CPUs are available. The process affinity mask takes precedence over the machine count. This leaves the tile builder on the existing path. PS2_GPU_SUBMIT_THREAD=0 opts out. Explicit Direct3D 12, standard presentation, Low Spec Single and headless tests keep their existing behavior. Linux already enables the submission worker in the pinned backend.
+
+The comparison loaded the same SLPM-66212 Arcade checkpoint, held Cross for 340 fields and ran for 510 fields at 1× in a 640×480 SDL window. Each timed slice after the first 40 samples had 7,506,761 shapes. On an i7-12700 with RTX 4070 under varying background load, the following are individual measured rates in Hz.
+
+| Logical CPUs | Original | Submission worker |
+|---|---|---|
+| 4, worker first | 24.53, 20.77 | 25.44, 24.95 |
+| 4, original first | 27.61, 22.54 | 26.21, 27.27 |
+| 8, original first | 21.41, 32.77 | 28.87, 31.64 |
+
+These are short, alternating samples. Four-CPU mean throughput increased from 23.86 to 25.97 Hz. Individual runs overlap and the eight-CPU result has substantial variance. Zero dry events included extensive time stretching. A concurrent desktop workload, a restricted affinity mask and a discrete GPU do not reproduce the Ally X power envelope. Compare matched courses and fixed power profiles on the handheld before estimating its speed or comparing with PCSX2. The actual attached log came from an RTX 5080.
+
 ## Coarse hitch timing in Arcade, 20 December
 
 A 15-car scene sends over 4,000 GIF messages per displayed picture. At the launcher's 250 ms diagnostic threshold, the window thread was asking Windows for its CPU clock before every packet. The timing patch keeps a wall timer for each message and the picture-wide CPU timer. For GIF packets with thresholds of 100 ms or higher, a slow message reports elapsed time and the frame number. It omits the individual CPU duration. Other message types and detailed thresholds below 100 ms retain per-message CPU timing.
