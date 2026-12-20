@@ -1,5 +1,11 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.17
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.17)
+
+Choose 6× Ultra or 8× Extreme for higher internal resolution. The new road and mip filtering options help tune texture detail at a distance. The renderer checks GPU limits, warms up shaders and can return to 1× if a high scale fails. Windows setup also checks and repairs cached launcher files. Setup warms up the moving Arcade grid. Windows Vulkan Low Spec can overlap graphics submission with game work. Automatic Windows presentation can retry with Direct3D 11 after a long legacy SDL display stall.
+
 ## Changes in v0.1.16
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.16)
