@@ -1,5 +1,11 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.19
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.19)
+
+Arcade now submits groups of smaller draw batches earlier on the existing NVIDIA 1× path. This shortens waits for depth reads without reusing stale data. In two short four-core Low Spec runs the opening grid averaged 48.6–49.0 FPS. Heavy traffic can still slow the game and stretch audio. Tested on Windows with SLPM-66212. Other disc revisions and handheld performance remain unverified.
+
 ## Changes in v0.1.18
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.18)
