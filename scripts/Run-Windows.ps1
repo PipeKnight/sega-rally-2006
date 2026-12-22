@@ -210,7 +210,8 @@ try {
         'ps2-native-recomp-z-zzzzzzzzzz-sdl-timing.patch',
         'ps2-native-recomp-z-zzzzzzzzzzz-gif-timing.patch',
         'ps2-native-recomp-z-zzzzzzzzzzz-axis.patch',
-        'ps2-native-recomp-z-zzzzzzzzzzzz-sdl-submit.patch')
+        'ps2-native-recomp-z-zzzzzzzzzzzz-sdl-submit.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzz-arcade-overlap.patch')
 
     # Later patches edit lines added by earlier ones. Check the stack in reverse
     # on private copies, leaving the installed sources intact even on failure.

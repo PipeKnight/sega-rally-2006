@@ -1,0 +1,50 @@
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -228,5 +228,5 @@
+ // A slow one-page FIFO read may recur after the next large render target.
+ bool g_early_fifo = false, g_fifo_vulkan = false;
+-std::uint32_t g_fifo_window = 0, g_fifo_hold = 0;
++std::uint32_t g_fifo_window = 0, g_fifo_prims = 0;
+ 
+ // PS2_BATCH_LOG=1: once per frame, why the drawing batches ended (docs/speed.md, "The arena dip")
+@@ -5124,5 +5124,5 @@
+     const std::string early = os::env("PS2_EARLY_FIFO");
+     g_early_fifo = early.empty() ? ((g_dx12_compiler || g_fifo_vulkan) && g_vendor_id == 0x10de) : early == "1";
+-    g_fifo_window = g_fifo_hold = 0;
++    g_fifo_window = g_fifo_prims = 0;
+     if (g_early_fifo) std::fprintf(stderr, "[gpu] Adaptive 1x FIFO scheduling enabled\n");
+     g_strips = os::env("PS2_GPU_STRIPS") == "1";
+@@ -5578,6 +5578,9 @@
+     const std::uint64_t key = cache.key;
+     if (b.key != ~0ull && b.key != key) {
++        // Count completed batches rather than requiring one large batch.
++        // Split only at a natural boundary, at most once per depth read.
++        if (g_fifo_window) g_fifo_prims += static_cast<std::uint32_t>(b.prims.size() / kPrimWords);
+         const bool start_early = g_fifo_window && g_scale == 1 &&
+-            b.prims.size() / kPrimWords >= 1600 &&
++            g_fifo_prims >= 1800 &&
+             !g_live && !hw::enabled() && !g_bench.capturing && !g_profile_out;
+         g_why = kWhyKey;
+@@ -5902,5 +5905,5 @@
+         g_exact.ns[0] = g_exact.ns[1] = 0;
+     }
+-    if (g_fifo_window && !--g_fifo_window) g_fifo_hold = 0;
++    if (g_fifo_window && !--g_fifo_window) g_fifo_prims = 0;
+     if (!g_bench.configured || g_bench.done) return;
+     ++g_vblanks;
+@@ -5983,10 +5986,9 @@
+         static_cast<unsigned long long>(frame_count()), serial, g_pending.bytes,
+         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+-    // Require a substantial stall. Keep the next few transfers in this mode
+-    // so a shorter wait after a successful overlap does not immediately undo it.
+-    if (!sample || !g_pending.ready) g_fifo_hold = 0;
+-    else if (std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(5)) g_fifo_hold = 4;
+-    else if (g_fifo_hold) --g_fifo_hold;
+-    g_fifo_window = g_fifo_hold ? 2 : 0;
++    // Arcade reads the same size depth page every frame. Short waits
++    // after a successful overlap should not disable the next overlap.
++    // Expire the prediction when downloads stop or the transfer changes.
++    g_fifo_window = sample && g_pending.ready ? 2 : 0;
++    g_fifo_prims = 0;
+     const bool done = g_pending.ready;
+     collect_download();

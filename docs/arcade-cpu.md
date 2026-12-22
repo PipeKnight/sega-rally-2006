@@ -211,3 +211,34 @@ SDL_RENDER_DRIVER between direct3d11 and direct3d in the order below.
 No run exhausted the audio queue. Sound still stretched during slow play.
 One D3D11 frame took 90 ms. This sample supports improved pacing on this
 PC, without ruling out longer stalls or measuring an Ally X directly.
+
+## Overlapping the Arcade depth read
+
+Arcade drains a 4×4 Z24 rectangle in three reads per field. The CPU
+waits once for the current page. Starting GPU work only after a slow
+wait let a short wait turn the optimization off. A threshold of 1,600
+primitives in one batch also missed scenes split across smaller batches.
+
+On the existing 1× early FIFO path, a successful 8 KiB read now arms
+the next large submission. Count 1,800 primitives across completed
+batches, then submit at the next state boundary. Keep FIFO order and
+the exact read fence. The window expires if the reads stop. The existing
+hardware checks and PS2_EARLY_FIFO=0 override still apply.
+
+Replay the 15-car Arcade opening from field 6502 for 1,520 fields,
+four P-cores, Vulkan, inline VU, Low Spec with SDL D3D11 and a warm
+cache. Exclude 40 fields and measure captures separately.
+
+| Scheduling | Mean FPS | Lowest rolling 60 fields | p99 ms |
+|---|---:|---:|---:|
+| Single batch, run 1 | 44.72 | 31.32 | 33.57 |
+| Single batch, run 2 | 44.96 | 30.84 | 33.42 |
+| Accumulated, run 1 | 48.63 | 41.30 | 26.06 |
+| Accumulated, run 2 | 49.03 | 43.18 | 25.71 |
+
+Both controls and candidates arm on a successful page read. The first
+two rows are an intermediate build. Compare with the released baseline
+above separately. Background work varied. Frames 6577, 6650 and 6762
+matched byte for byte between the two schedules. Neither final run
+starved audio, although 25.37 seconds of sound still took 30.8–31.04
+seconds to play. Sustained 60 FPS remains open.
