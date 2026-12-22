@@ -1,5 +1,11 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.20
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.20)
+
+At 2× and higher, small indexed HUD sprites that shrink their source textures can keep fine strokes inside each pixel. This does not replace the original fonts. Native-scale GPU readback now shares a submission with preceding draws when possible. The desktop runtime also gains stereo voice diagnostics. Manual resolution changes can reuse shader pipelines at 1× through 4×. The VU0 compiler now handles more local subroutine calls. I completed African Round at 1× on an i7-12700 and RTX 4070. Two uncaptured replays averaged 59.2 and 50.6 FPS over the timed race. Frame pacing still varies under load.
+
 ## Changes in v0.1.19
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.19)
