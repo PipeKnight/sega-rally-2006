@@ -211,7 +211,10 @@ try {
         'ps2-native-recomp-z-zzzzzzzzzzz-gif-timing.patch',
         'ps2-native-recomp-z-zzzzzzzzzzz-axis.patch',
         'ps2-native-recomp-z-zzzzzzzzzzzz-sdl-submit.patch',
-        'ps2-native-recomp-z-zzzzzzzzzzzzz-arcade-overlap.patch')
+        'ps2-native-recomp-z-zzzzzzzzzzzzz-arcade-overlap.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzz-fifo-copy.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzz-stereo-bus.patch',
+        'ps2-native-recomp-z-zzzzzzzzzzzzzzzz-vu0-returns.patch')
 
     # Later patches edit lines added by earlier ones. Check the stack in reverse
     # on private copies, leaving the installed sources intact even on failure.

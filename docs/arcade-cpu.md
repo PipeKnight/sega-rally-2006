@@ -242,3 +242,76 @@ above separately. Background work varied. Frames 6577, 6650 and 6762
 matched byte for byte between the two schedules. Neither final run
 starved audio, although 25.37 seconds of sound still took 30.8–31.04
 seconds to play. Sustained 60 FPS remains open.
+
+## Local VU0 returns and native-scale transfers
+
+The earlier runner-only relink could pick the runtime's empty weak VU
+table before searching the game library. Repeat comparisons with the
+generated table linked explicitly and check the startup counts. This
+affects the test harness. The regular setup already relinks its game.
+
+The 15-car Arcade recording contains 44 VU0 programs. Three use BAL
+with a local return and a square root. Their entire code is in the
+original recording. Plan stalls with the known return sites, keep Q
+timing on the same instruction graph as the interpreter and preserve
+the full-state fallback on unexpected jumps. Indirect JALR programs
+keep their existing restrictions.
+
+Use PS2_VU0_VERIFY=1 for correctness only. Over the first 440 fields,
+the comparison passed 6.17 million calls without a register or memory
+mismatch. The previous generator interpreted about 462,000 calls.
+At 1× the queued readback can use the encoder of the preceding draws.
+The map request still waits for queue submission. PS2_FAST_FIFO=0
+restores the separate copy. All 441 mapped pages matched byte for byte
+in the separate, combined and combined-with-submit-thread runs.
+Capture screenshots separately because dumping frames changes threading.
+
+With combined copies in both builds, the 800-field comparison from
+6502 used Vulkan, SDL D3D11, inline VU, a warm cache and the submit
+thread. Exclude the first 40 fields. Run the new version first and
+last. The machine was busy, so compare the paired runs only.
+
+| Compiled VU0 programs | Mean FPS | Lowest rolling 60 fields |
+|---|---:|---:|
+| 44 | 43.78 | 41.32 |
+| 41 | 37.29 | 32.34 |
+| 41 | 36.96 | 32.65 |
+| 44 | 43.95 | 41.34 |
+
+These are local measurements on an i7-12700 and RTX 4070. A steady
+60 FPS on handhelds and desktops remains an open target.
+
+## Repeating the Arcade timing check
+
+Use the prepared runner from field 6502 with the same card and cache
+copy for each run. Hold Cross at 6510 for 1400 fields. Use 1× at
+640×480 with PS2_GPU_BACKEND=vulkan, PS2_GPU_SUBMIT_THREAD=1,
+PS2_NO_VU_THREAD=1 and PS2_ROAD_AF=0. Leave PS2_SDL_RENDERER unset
+for direct presentation. Set PS2_FRAME_LOG to a separate file for each
+test and disable screen capture and verification. These are runner
+settings. Low Spec normally selects SDL presentation on Windows.
+
+The instrumented native-scale comparison measured 0.876 ms before
+the map request and 1.948 ms finishing a readback. The combined
+submission measured 0.586 and 1.504 ms respectively. With a submit
+thread the corresponding figures were 0.435 and 1.038 ms. These
+include host scheduling and queue delays. All 441 requests matched
+the original offsets and data, including two distinct page contents.
+
+Direct Vulkan averaged 59.98 and 59.97 FPS over two short starts.
+The D3D11 presentation path occasionally spent more than 50 ms
+uploading one texture. Neither locking nor alternating textures
+eliminated the stall. Keep the existing presentation override and
+recovery policy.
+
+Measure fields 6542 through 9100 to exclude startup and the low-draw
+tail. In a long repeat the first segment averaged 59.98 FPS at 40%
+total CPU load, then 48.21 FPS at 97% load. A separate 2700-field
+run with inline VU1 at 42% total load averaged 60.00 FPS with a
+minimum sliding rate of 58.84 FPS and a 21.49 ms maximum interval.
+The device queue stayed fed and 44.95 seconds of game sound took
+44.95 seconds to play. Another run at 43% load averaged 59.97 FPS
+with a minimum of 59.37 FPS, a 22.93 ms maximum and no net audio
+stretch. A VU1 worker gave 59.59 FPS with a minimum
+of 53.44 FPS at 57% total load. Varying system load prevents a
+causal comparison. Repeat on the same input before changing defaults.
