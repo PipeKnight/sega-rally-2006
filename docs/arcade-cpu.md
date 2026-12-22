@@ -283,6 +283,26 @@ These are local measurements on an i7-12700 and RTX 4070. A steady
 
 ## Repeating the Arcade timing check
 
+### VIF unpacking
+
+In the African Round checkpoint at field 12600 the next 630 fields
+include 99,649 masked V4-8 fill commands with CL 0, WL 1 and mask
+0x55. These write 2,258,835 vectors from the row register without
+consuming payload. The optimized loop repeats ROW directly. It still
+wraps at the end of each vector unit's memory. The second fast path
+copies contiguous V4-32 blocks only when the ranges are disjoint.
+Without SSE4.1 there is also a linear S-8 expansion. Wrapped data,
+skips, mixed masks and modified data retain the original dispatcher.
+
+On an x64 development machine run
+`python scripts/check_vif_unpack.py PATH_TO_PATCHED_BACKEND --compiler clang++`.
+The check compiles the unpacker twice and compares destination memory,
+row registers and NUM against the original implementation. It also
+measures individual commands. A faster fill is a small fraction of a
+frame. Use a separate uncaptured run for gameplay measurements.
+
+### Presentation and readback
+
 Use the prepared runner from field 6502 with the same card and cache
 copy for each run. Hold Cross at 6510 for 1400 fields. Use 1× at
 640×480 with PS2_GPU_BACKEND=vulkan, PS2_GPU_SUBMIT_THREAD=1,
