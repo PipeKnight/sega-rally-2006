@@ -1,5 +1,11 @@
 # Sega Rally 2006 Recomp
 
+## Changes in v0.1.18
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.18)
+
+Windows Low Spec now prefers the Direct3D 11 display driver for automatic SDL output on four or more available CPU threads. Vulkan still renders the game. In a short four-core Arcade test the slowest seconds improved from 29–31 to 36–37 FPS. Average speed changed little. Heavy traffic can still slow the game and stretch audio. Explicit driver and presentation choices remain available.
+
 ## Changes in v0.1.17
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.17)
