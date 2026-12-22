@@ -80,6 +80,19 @@ class LowSpecTests(unittest.TestCase):
         self.assertNotIn("SDL_RENDER_DRIVER", self.launch("low-spec", presentation="sdl", last_log=log))
         self.assertNotIn("SDL_RENDER_DRIVER", auto(log, headless=True))
 
+    def test_low_spec_first_display_and_fallback(self):
+        def driver(scale="low-spec", **kw):
+            return self.launch(scale, presentation=None, **kw).get("SDL_RENDER_DRIVER")
+        self.assertEqual(driver(cpus=4), "direct3d11")
+        self.assertIsNone(driver(cpus=2))
+        self.assertIsNone(driver("low-spec-single"))
+        self.assertIsNone(driver("1"))
+        self.assertEqual(driver(overrides={"SDL_RENDER_DRIVER": "opengl"}), "opengl")
+        log = ("[window] SDL driver direct3d11, vsync flag 0\n"
+               "[hitch] SDL upload 0.3 ms, draw 0.2 ms, present 1100.0 ms, window flags 0x2024\n")
+        self.assertIsNone(driver(last_log=log))
+        self.assertEqual(driver(last_log=log.replace("2024", "2064")), "direct3d11")
+
     def test_vulkan_recovery_honors_user_settings(self):
         log = ("[gpu] graphics API: Vulkan\n[window] presenting through WebGPU\n"
                "[video] render 1x 512x480\n"

@@ -187,3 +187,27 @@ and eight underruns. Do not use it to predict speedup. The unrestricted 800-fiel
 pair had no dry events. Its slowest rolling 60-field interval improved from
 29.65 to 35.66 Hz. The device was an RTX 4070 under variable desktop load.
 Sustained full speed on a handheld remains unverified.
+
+## Windows Low Spec display driver
+
+The legacy SDL driver once blocked in Present for 7,095.9 ms with a
+visible window. Automatic Low Spec on at least four available CPUs now
+prefers the D3D11 SDL driver on first use. Vulkan still renders the scene.
+The existing driver history retains a clean legacy session and backs off
+after a visible D3D11 stall of at least one second. Explicit SDL driver
+or presentation settings still win. The single-thread profile is unchanged.
+
+Repeat the warmed Arcade start with four performance cores, inline VU1,
+the submit worker, SDL timing only, 640×480 and accelerator held. Alternate
+SDL_RENDER_DRIVER between direct3d11 and direct3d in the order below.
+
+| 1,520 fields | Average FPS | Lowest rolling 60-field rate | p99 ms |
+|---|---:|---:|---:|
+| D3D11 | 43.64 | 36.38 | 28.67 |
+| D3D9 | 43.03 | 29.44 | 35.03 |
+| D3D9 | 42.54 | 30.58 | 34.44 |
+| D3D11 | 43.88 | 37.02 | 28.58 |
+
+No run exhausted the audio queue. Sound still stretched during slow play.
+One D3D11 frame took 90 ms. This sample supports improved pacing on this
+PC, without ruling out longer stalls or measuring an Ally X directly.

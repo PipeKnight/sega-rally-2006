@@ -226,10 +226,11 @@ def recover_vulkan(logs, env, scale):
     return False
 
 
-def retry_sdl_driver(logs, env):
-    """Only switch the SDL blitter after a measured legacy Present stall."""
+def retry_sdl_driver(logs, env, scale=None):
+    """Prefer D3D11 on multicore Low Spec, back off after a visible stall."""
     if "SDL_RENDER_DRIVER" in env:
         return False
+    prefer_modern = scale == "low-spec" and available_processors() >= 4
     try:
         recent = sorted(logs.glob("runner-*.stderr.log"), reverse=True)[:8]
     except OSError:
@@ -262,7 +263,7 @@ def retry_sdl_driver(logs, env):
             return stalled
         if stalled:
             return False
-    return False
+    return prefer_modern
 
 
 def available_processors():
@@ -307,9 +308,9 @@ def launch(args, disc, backend, identity, slot):
     if not args.Headless and not presentation and recover_vulkan(logs, env, args.RenderScale):
         print("Using SDL presentation for Low Spec or Vulkan stall recovery. Use --presentation standard to override.")
         presentation = "sdl"
-        if retry_sdl_driver(logs, env):
+        if retry_sdl_driver(logs, env, args.RenderScale):
             env["SDL_RENDER_DRIVER"] = "direct3d11"
-            print("Trying the Direct3D 11 SDL driver after a long display stall.")
+            print("Using the Direct3D 11 SDL driver for Low Spec or display recovery.")
     if not args.Headless and presentation == "sdl":
         env["PS2_SDL_RENDERER"] = "1"
     elif presentation == "standard":
@@ -389,7 +390,7 @@ def launch(args, disc, backend, identity, slot):
 def main():
     if len(sys.argv) in (3, 4) and sys.argv[1] == "--check-vulkan":
         if recover_vulkan(Path(sys.argv[2]), os.environ, sys.argv[3] if len(sys.argv) == 4 else None):
-            print("SDL11" if retry_sdl_driver(Path(sys.argv[2]), os.environ) else "SDL")
+            print("SDL11" if retry_sdl_driver(Path(sys.argv[2]), os.environ, sys.argv[3] if len(sys.argv) == 4 else None) else "SDL")
         return 0
     parser = argparse.ArgumentParser(description=__doc__)
     for path in ("Disc", "DataDirectory", "SetupDirectory"):

@@ -398,7 +398,7 @@ try {
         if ($LASTEXITCODE -eq 0 -and $fallback -in @('SDL', 'SDL11')) {
             if ($fallback -eq 'SDL11' -and !$env:SDL_RENDER_DRIVER) {
                 $env:SDL_RENDER_DRIVER = 'direct3d11'
-                Write-Host 'Trying the Direct3D 11 SDL driver after a long display stall.'
+                Write-Host 'Using the Direct3D 11 SDL driver for Low Spec or display recovery.'
             }
             Write-Host 'Using SDL presentation for Low Spec or Vulkan stall recovery. Use --presentation standard to override.'
             $Presentation = 'SDL'
