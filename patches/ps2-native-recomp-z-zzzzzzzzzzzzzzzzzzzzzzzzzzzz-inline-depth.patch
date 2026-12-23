@@ -1,0 +1,15 @@
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -3727,7 +3727,11 @@
+         ++g_hitch_now.submits;
+     }
+     // the submit thread takes the writes, finish, submit and present (post above); a present only with its surface texture (present())
+-    const bool async = post::enabled() && !g_live && !hwcache::g_on && !ps2::hitch::on() && !g_bench.configured && !hw::g_memlog
++    // A native-scale depth page copy is followed by an immediate
++    // post::drain before mapping. Avoid a worker handoff and wakeup
++    // on that synchronous path. Earlier jobs have already drained.
++    const bool inline_depth = copy && copy->bytes == 8192 && g_early_fifo;
++    const bool async = post::enabled() && !inline_depth && !g_live && !hwcache::g_on && !ps2::hitch::on() && !g_bench.configured && !hw::g_memlog
+         && (!present_view || post::g_present_texture);
+     post::g_presented_async = false;
+     const bool post_writes = async && post::mode() == 1;
