@@ -1,0 +1,14 @@
+--- a/host/stretch.cpp
++++ b/host/stretch.cpp
+@@ -315,7 +315,10 @@
+     // A producer can be waiting on a full queue. Only spend the extra
+     // reserve on a short interruption to otherwise healthy playback.
+     const bool overdue_push = last >= 0.0 && now - last > overdue && waiting_ms < config_.pace_ms;
+-    const bool stalled = overdue_push && rate >= kHealthy && now - last >= 0.032;
++    // Let a slow producer miss three expected PAL fields before
++    // using the reserve. Keep the existing full-speed threshold.
++    const double stall = rate >= kHealthy ? 0.032 : 0.060 / std::max(0.02, rate);
++    const bool stalled = overdue_push && now - last >= stall;
+     const bool normal = deadline >= 0.0 && now >= deadline && !stalled;
+     const double s_min = 1.0 / (normal ? 5.0 : config_.max_ratio);
+     if (overdue_push) {
