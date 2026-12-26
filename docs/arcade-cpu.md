@@ -335,3 +335,34 @@ with a minimum of 59.37 FPS, a 22.93 ms maximum and no net audio
 stretch. A VU1 worker gave 59.59 FPS with a minimum
 of 53.44 FPS at 57% total load. Varying system load prevents a
 causal comparison. Repeat on the same input before changing defaults.
+
+## VU0 arithmetic and full Arcade races
+
+The generator handles ADD, SUB, MADD, MSUB and OPMSUB with three or
+four active components together. It uses integer exponent fields and
+one alignment guard bit. It keeps the existing multiply step separate
+from addition. Programs with fewer active components retain the scalar
+path. Run `python scripts/check_vu0_add.py BACKEND --compiler clang++`
+against the patched source tree. The check compares all exponent pairs,
+signed zero, cancellation and random inputs across four rounding modes.
+It also compiles the emitted OPMSUB expression to test the lane order.
+
+Use the Japanese 1.00 African Round grid, 15 cars, a warm cache, Vulkan,
+1× and automatic pacing. Restore field 9930, press Cross at 9933 for
+8060 fields and run to 15300. Time fields 10046–14718 inclusive without
+capture. Compare each 60-refresh window, advancing by one refresh.
+On the i7-12700 and RTX 4070 the following runs used 44 compiled VU0
+programs. The internal resolution was 512×480 throughout.
+
+| Output window | Mean FPS | Lowest 60-refresh FPS | 99th percentile ms | Longest frame ms |
+|---|---:|---:|---:|---:|
+| 640×480 | 59.99 | 59.86 | 16.73 | 17.69 |
+| 640×480 | 60.00 | 59.97 | 16.72 | 17.38 |
+| 1280×720 | 59.99 | 59.89 | 16.76 | 17.85 |
+
+No measured run exhausted the audio queue, dropped samples or needed
+time stretching. Host load varied. The figures describe this machine
+and replay only. For a throughput comparison use a separate uncapped
+run of fields 12660–13199. In control, candidate, candidate, control
+order the rates were 95.18, 105.89, 107.42 and 94.06 FPS respectively.
+Restore normal pacing for audio checks and gameplay.
