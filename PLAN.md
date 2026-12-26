@@ -13,6 +13,18 @@
 - [x] Run both v0.1.0 Linux packages under Ubuntu 24.04 WSL2 and inspect the local disc.
 - [x] Publish [v0.1.0](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.0) and submit it to RecompLauncher. The form acknowledged receipt on 14 December 2026. Catalog approval is separate.
 
+## Launcher Features in RecompLauncher
+
+RecompLauncher counts four features since December 2026. Results out of six in older notes use the previous scale.
+
+On 26 December 2026 the Developer Hub showed 3 of 4 for this game with Easy Setup, Game Settings and Cloud Saves. Straight to Game was missing because the profile did not say what Play opens.
+
+- [x] Start the released v0.1.23 packages with the launcher's own arguments and list every window. The Linux AppImage and the Windows EXE under Wine open the game without the disc picker. A small test window stood in for the compiled game. As a control, a normal start of the EXE showed the picker.
+- [x] Add `"opens": "game"` to `start` in `recomplauncher.json` and cover it with a unit test.
+- [x] Close the empty console window that stayed beside the game when RecompLauncher started the Windows EXE. It can still flash at the start. Messages and the exit code reach the launcher as before.
+- [ ] Repeat the start in RecompLauncher on Windows and with the macOS package.
+- [ ] Confirm 4 of 4 on the Hub card. RecompLauncher reads the profile inside the release, so this needs the next version.
+
 ## Remaining checks
 
 - [ ] Repeat first-time installation on a machine without the toolchain.
