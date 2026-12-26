@@ -8,8 +8,8 @@ import tempfile
 import zipfile
 
 GAME = "sega-rally-2006"
-REV = "e5728d994ca47bf59c842d82a982723facb08b56"
-SHA256 = "6ff099654e921fc06d9bd26198f92424d0e6c673ca272a61dcb6c60b6de3a9c5"
+REV = "6753caa7e348e86d3a47f1337602522bc476d17e"
+SHA256 = "3baba9460c9ac711c63c797ee2d750586dda94b906a6e3fb577896f092f7fd4a"
 ROOT = Path(__file__).resolve().parents[1]
 NAME = f"ps2-native-recomp-{REV}"
 
