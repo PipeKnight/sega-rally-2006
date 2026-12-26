@@ -4,7 +4,8 @@ set -euo pipefail
 install=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 support="$install/support"
 version=$(<"$support/version.txt")
-revision=157e1781de61c1b338986a8f6350024838c048f1
+revision=e5728d994ca47bf59c842d82a982723facb08b56
+export PS2_GS_PCSX2=0
 runner_revision=setup-31
 
 fail() { local code=$1; shift; printf '%s\n' "$*" >&2; exit "$code"; }
@@ -87,9 +88,8 @@ data=$(realpath -- "$data")
 setup=${setup:-"$data/cache/setup"}
 mkdir -p -- "$setup"
 setup=$(realpath -- "$setup")
-# Patch sets change independently of the upstream revision. A second disc
-# can reuse the sources, but must never reapply overlapping patches.
-backend="$setup/linux-ps2-native-recomp-$revision-$runner_revision"
+# The SDK digest separates games sharing the same checkout and setup directory.
+backend="$setup/linux-ps2-native-recomp-$revision-6ff099654e92-$runner_revision"
 
 exec 9>"$setup/.sr06-linux.lock"
 flock 9
@@ -108,15 +108,9 @@ if [[ ! -x "$backend/scripts/port.sh" ]]; then
         staging=$(mktemp -d -- "$setup/.sr06-stage.XXXXXXXX")
         trap '[[ -z $staging ]] || rm -rf -- "$staging"' EXIT
         export GIT_CEILING_DIRECTORIES="$staging"
+        printf '%s  %s\n' 6ff099654e921fc06d9bd26198f92424d0e6c673ca272a61dcb6c60b6de3a9c5 "$support/backend.zip" | sha256sum --check --status
         unzip -q "$support/backend.zip" -d "$staging"
         cd -- "$staging/ps2-native-recomp-$revision"
-        migration="$support/patches/vu1-migration.diff"
-        if git apply --check --no-index "$migration" 2>/dev/null; then
-            git apply --no-index "$migration"
-        fi
-        for patch in "$support"/patches/*.patch; do
-            git apply --no-index "$patch"
-        done
         cd -- "$setup"
         mv -T -- "$staging/ps2-native-recomp-$revision" "$backend"
     )

@@ -1,5 +1,15 @@
 # Sega Rally 2006 Recomp
 
+## ps2nr SDK build
+
+Keep a local checkout of `PipeKnight/ps2nr` beside this repository or set
+`PIPEKNIGHT_PS2_SOURCE` to its path. Git and Python 3.10+ are required to export the SDK.
+Run `python scripts/ps2nr_sdk.py local/backend.zip` to create and check the archive for this game.
+The helper pins `e5728d994ca47bf59c842d82a982723facb08b56` and verifies SHA-256. The SDK includes the game profile;
+skip the historical patch series. Original PS2 runtime by exoteric33 and contributors,
+adapted for this game by PipeKnight. Earlier release and gameplay notes refer to their
+respective builds.
+
 ## Quick play on Windows
 
 On Windows, select **Skip this screen next time** to reuse the current disc when opening the portable EXE. Keep the disc image available. Hold **Shift** while opening the EXE to change settings or choose another disc. If the file moves, the picker opens again. Explicit launch arguments and managed launches keep their usual behavior.
@@ -195,7 +205,7 @@ Setup checks the cached libraries again after a failed repair, including empty f
 
 The reference disc is SLPM-66212 version 1.00. Other editions are unverified.
 
-This launcher builds a native executable from your own PlayStation 2 DVD image using [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/157e1781de61c1b338986a8f6350024838c048f1). It keeps the original game data on your disc. No game code, assets or memory cards are distributed.
+This launcher builds a native executable from your own PlayStation 2 DVD image using [PipeKnight/ps2nr](https://github.com/PipeKnight/ps2nr). It keeps the original game data on your disc. No game code, assets or memory cards are distributed.
 
 See the [acceptance checklist](PLAN.md) for what has actually been tested. Identification checks SYSTEM.CNF, a PS2 executable and the game files. A recognized serial alone does not establish playability.
 
@@ -246,7 +256,7 @@ Classic is the default. The optional --controller-layout racing-triggers maps RT
 
 ## Build
 
-The [release workflow](.github/workflows/release-packages.yml) verifies the upstream archive and builds the Windows EXE, Easy Setup ZIP, Linux AppImage and tarball. Only the player's local setup step needs a disc.
+The [release workflow](.github/workflows/release-packages.yml) verifies the ps2nr SDK and builds the Windows EXE, Easy Setup ZIP, Linux AppImage and tarball. Only the player's local setup step needs a disc.
 
 ## Windows presentation
 

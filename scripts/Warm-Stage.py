@@ -130,7 +130,7 @@ def warm(args):
             PS2_EE_CXX=str(args.compiler), PS2_VU_CXX=str(args.compiler),
             PS2_EE_LIVE_BG="0", PS2_EE_LIVE_QUICK="off",
             PS2_EE_LIVE_REPEATED_INTERPRET="1",
-            PS2_VU_LIVE_DRAIN="1",
+            PS2_EE_LIVE_DRAIN="1", PS2_EE_LIVE_DRAIN_SECONDS="1800", PS2_VU_LIVE_DRAIN="1",
             # The pinned threaded headless runner calls std::_Exit before the
             # VU drain. Use its normal return path during setup so the worker
             # releases its log and finishes linking before temporary cleanup.
