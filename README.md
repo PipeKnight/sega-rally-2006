@@ -4,9 +4,11 @@
 
 On Windows, select **Skip this screen next time** to reuse the current disc when opening the portable EXE. Keep the disc image available. Hold **Shift** while opening the EXE to change settings or choose another disc. If the file moves, the picker opens again. Explicit launch arguments and managed launches keep their usual behavior.
 
-## Changes in v0.1.24
+## Changes in v0.1.25
 
-[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.24)
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.25)
+
+Version 0.1.24 was withdrawn before anyone downloaded it.
 
 **Linux:** If RecompLauncher stopped with "Linux tools are missing, outdated or damaged" after a complete setup, this update repairs the installation by itself during its setup, and your memory card stays as it is.
 
