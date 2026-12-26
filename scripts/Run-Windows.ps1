@@ -33,7 +33,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $root 'local'
 $setup = if ($SetupDirectory) { [IO.Path]::GetFullPath($SetupDirectory) } else { Join-Path $local 'setup' }
 $backendRevision = '157e1781de61c1b338986a8f6350024838c048f1'
-$runnerRevision = 'setup-31'
+$runnerRevision = 'setup-32'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision"
 $toolchain = Join-Path $setup 'portable'
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -138,7 +138,7 @@ try {
     $env:PS2_JOBS = [string]$Jobs
     & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_SDL_RENDERER', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
         'PS2_SCALE', 'PS2_ROAD_AF', 'PS2_MIP_FILTER', 'PS2_PREWARM_ULTRA', 'PS2_AUTO_SCALE', 'PS2_NO_VU_THREAD', 'PS2_EARLY_FIFO', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
-        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_HITCH_LOG', 'PS2_SDL_TIMING', 'SDL_RENDER_DRIVER',
+        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_HITCH_LOG', 'PS2_SDL_TIMING', 'SDL_RENDER_DRIVER', 'PS2_ONE_THREAD',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     $env:GIT_CEILING_DIRECTORIES = $setup
     $git = Join-Path $toolchain 'mingit/cmd/git.exe'
@@ -211,7 +211,8 @@ try {
         'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzzzzzzzz-reduce-aa.patch',
         'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzzzzzzzzz-inline-depth.patch',
         'ps2-native-recomp-z-zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-audio-pace.patch',
-        'ps2-native-recomp-zz-card-snapshot.patch')
+        'ps2-native-recomp-zz-card-snapshot.patch',
+        'ps2-native-recomp-zz-depth-probe.patch')
 
     # Later patches edit lines added by earlier ones. Check the stack in reverse
     # on private copies, leaving the installed sources intact even on failure.
@@ -430,7 +431,7 @@ try {
         $env:PS2_AUTO_SCALE = if ($RenderScale -eq 'auto') { '1' } else { '0' }
         $env:PS2_SCALE = if ($RenderScale -eq 'auto') { '2' } else { $RenderScale }
     }
-    # Match the prepared launcher for SDL and CPU-constrained 1x Arcade runs.
+    # Match the prepared launcher for native-scale Arcade runs.
     if (!$Headless -and (!$env:PS2_SCALE -or $env:PS2_SCALE -eq '1') -and
         (!$env:PS2_AUTO_SCALE -or $env:PS2_AUTO_SCALE -eq '0') -and ($parallelSubmit -or $null -eq $env:PS2_NO_VU_THREAD)) {
         $available = [Environment]::ProcessorCount
@@ -442,6 +443,14 @@ try {
             # Keep the system count if Windows cannot report affinity.
         } finally { $current.Dispose() }
         if ($parallelSubmit -and $available -ge 4) { $env:PS2_GPU_SUBMIT_THREAD = '1' }
+        # Spend a spare worker on Vulkan submissions instead of VU1.
+        if ($available -ge 4 -and $env:PS2_SDL_RENDERER -ne '1' -and
+            (!$env:PS2_GPU_BACKEND -or $env:PS2_GPU_BACKEND -eq 'vulkan') -and
+            $null -eq $env:PS2_NO_VU_THREAD -and $null -eq $env:PS2_GPU_SUBMIT_THREAD -and
+            $null -eq $env:PS2_ONE_THREAD -and $env:PS2_EARLY_FIFO -ne '0') {
+            $env:PS2_GPU_SUBMIT_THREAD = '1'
+            $env:PS2_NO_VU_THREAD = '1'
+        }
         if ($null -eq $env:PS2_NO_VU_THREAD -and ($env:PS2_SDL_RENDERER -eq '1' -or ($available -gt 0 -and $available -le 4))) {
             $env:PS2_NO_VU_THREAD = '1'
         }

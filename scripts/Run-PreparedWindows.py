@@ -16,7 +16,7 @@ from pathlib import Path
 
 
 BACKEND_REVISION = "157e1781de61c1b338986a8f6350024838c048f1"
-RUNNER_REVISION = "setup-31"
+RUNNER_REVISION = "setup-32"
 PREPARE_FIRST = "Run --prepare with this disc before using --direct."
 INSPECTOR = Path(__file__).with_name("Inspect-Disc.py")
 
@@ -332,12 +332,19 @@ def launch(args, disc, backend, identity, slot):
     elif args.RenderScale:
         env["PS2_AUTO_SCALE"] = "1" if args.RenderScale == "auto" else "0"
         env["PS2_SCALE"] = "2" if args.RenderScale == "auto" else args.RenderScale
-    # At native scale SDL needs a readback too. Inline VU1 reduced CPU time
-    # and audio stretching in the 15-car Arcade test, even on a large CPU.
+    # At native scale Arcade waits on a small depth read every refresh.
+    # On Vulkan spend the spare worker on submissions instead of VU1.
     if (not args.Headless and env.get("PS2_SCALE", "1") == "1"
-            and env.get("PS2_AUTO_SCALE", "0") == "0" and "PS2_NO_VU_THREAD" not in env
-            and (env.get("PS2_SDL_RENDERER") == "1" or 0 < available_processors() <= 4)):
-        env["PS2_NO_VU_THREAD"] = "1"
+            and env.get("PS2_AUTO_SCALE", "0") == "0" and "PS2_NO_VU_THREAD" not in env):
+        cpus = available_processors()
+        if (cpus >= 4 and env.get("PS2_SDL_RENDERER") != "1"
+                and env.get("PS2_GPU_BACKEND", "").lower() in ("", "vulkan")
+                and "PS2_GPU_SUBMIT_THREAD" not in env and "PS2_ONE_THREAD" not in env
+                and env.get("PS2_EARLY_FIFO") != "0"):
+            env["PS2_GPU_SUBMIT_THREAD"] = "1"
+            env["PS2_NO_VU_THREAD"] = "1"
+        elif env.get("PS2_SDL_RENDERER") == "1" or 0 < cpus <= 4:
+            env["PS2_NO_VU_THREAD"] = "1"
     if args.ControllerLayout:
         env["PS2_PAD_PROFILE"] = args.ControllerLayout
     if not args.Headless and presentation == "sdl" and getattr(args, "VSync", "auto") != "auto":
