@@ -366,3 +366,35 @@ and replay only. For a throughput comparison use a separate uncapped
 run of fields 12660–13199. In control, candidate, candidate, control
 order the rates were 95.18, 105.89, 107.42 and 94.06 FPS respectively.
 Restore normal pacing for audio checks and gameplay.
+
+## Windows Vulkan checks at two internal resolutions
+
+Use the African Round replay above with a 640×480 window. Keep the
+original limiter on and Auto Scale off. Compare the 4,673 driving
+intervals without capture. Sample each sliding window of 60 intervals.
+The earlier build had the same VU0 code and only scheduled early at
+1× on NVIDIA. The current build also schedules at 2× and recognizes
+integrated Intel adapters on Windows Vulkan.
+
+| Adapter and internal resolution | Build | Mean FPS | Lowest 60-refresh FPS | p99 ms | Frames over 20 ms |
+|---|---|---:|---:|---:|---:|
+| UHD 770, 512×480 | Earlier | 44.87 | 35.29 | 30.11 | 3,552 |
+| UHD 770, 512×480 | Current | 54.53 | 44.63 | 25.17 | 1,093 |
+| RTX 4070, 1024×960 | Earlier | 55.04 | 40.27 | 24.87 | 768 |
+| RTX 4070, 1024×960 | Current | 59.84 | 53.00 | 18.23 | 22 |
+| RTX 4070, 1024×960 | Repeat | 59.94 | 56.90 | 17.75 | 14 |
+
+All five runs reached field 15300 at guest cycle 75,202,629,350.
+Each reported 5,370 new pictures, zero audio underruns and zero
+dropped samples. Time stretching remained active for 63.15 seconds
+on Intel and 1.39–1.49 seconds on NVIDIA in the current runs.
+Background load varied. The longest frame in one RTX run was 53.1 ms.
+These results do not establish locked 60 FPS.
+
+In separate capture runs, 16 Intel and 13 NVIDIA pictures matched the
+earlier build byte for byte. With process affinity limited to four
+efficiency cores of the i7-12700, UHD 770 averaged 40.62 FPS at 1×.
+The slowest window fell to 26.00 FPS. A 540-interval corner sample at
+2× on the same cores averaged 10.43 FPS with audio starvation. Start
+at 1× on integrated graphics. Affinity does not simulate a different
+memory system or power budget.

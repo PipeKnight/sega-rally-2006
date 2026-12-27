@@ -1,18 +1,18 @@
 # Graphics scheduling
 
-## Native resolution
+## Depth reads at 1× and 2×
 
-At 1× the game reads current depth before the CPU can advance. In the sampled driving scene the renderer combines three FIFO reads into one 8 KiB transfer. Most of the wait precedes the small memory copy.
+The game reads current depth before the CPU can advance. In the sampled driving scene the renderer combines three FIFO reads into one transfer. A 4×4 rectangle may span several pages. At 2× the renderer still resolves samples before copying them back.
 
-The adaptive scheduler watches for a successful page read blocked for at least 5 ms. On the next render-target change after 1,600 or more primitives, the renderer may submit that completed batch while the CPU prepares later objects. It keeps draw order, original batch boundaries and the depth result from the current frame. The scheduler spends its hint once, expires it after two vertical blanks and stops renewing it after four quick reads. Profiling, chip capture and the hardware raster path keep their existing batching.
+After a successful one-page read or a depth read up to 4×4, the renderer counts primitives across completed batches. At a batch boundary after at least 1,800 primitives, it may submit the work while the CPU prepares later objects. It keeps draw order and reads the depth result from the current frame. The hint expires after one use or two vertical blanks. Profiling, chip capture and the hardware raster path keep their existing batching.
 
-The default applies to NVIDIA on Direct3D 12 and Windows Vulkan at 1×. The selected adapter determines the policy after backend fallback. Higher scales and other vendors retain the existing schedule. To compare the original schedule in a PowerShell session, run the usual launch command after setting the following variable.
+The default applies to NVIDIA on Direct3D 12 and Windows Vulkan, and to integrated Intel GPUs on Windows Vulkan. The selected adapter determines the policy after backend fallback. At 3× and above the renderer keeps the previous schedule. To compare with early submission disabled in a PowerShell session, run the usual launch command after setting the following variable.
 
 ```powershell
 $env:PS2_EARLY_FIFO = '0'
 ```
 
-Remove the setting with `Remove-Item Env:PS2_EARLY_FIFO`. Setting it to `1` opts other adapters into the test at 1×. The scheduler can only reduce time spent waiting for graphics. A slow CPU frame can still miss the 60 Hz target.
+Remove the setting with `Remove-Item Env:PS2_EARLY_FIFO`. Setting it to `1` opts other adapters into the test at 1× and 2×. The scheduler can only reduce time spent waiting for graphics. A slow CPU frame can still miss the 60 Hz target.
 
 ### Windows Vulkan regression check
 
