@@ -4,9 +4,13 @@
 
 On Windows, select **Skip this screen next time** to reuse the current disc when opening the portable EXE. Keep the disc image available. Hold **Shift** while opening the EXE to change settings or choose another disc. If the file moves, the picker opens again. Explicit launch arguments and managed launches keep their usual behavior.
 
-## Changes in the next version
+## Changes in v1.0.0
 
-Not released yet.
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.0) · [release notes](docs/RELEASE-1.0.0.md)
+
+The keyboard is now made for driving. W and S are throttle and brake, A and D or the left and right arrow keys steer, and Q and E change gear. The brake is no longer on the mouse. If you have changed any keys, yours stay; otherwise the new ones replace the old ones at the next start.
+
+For five seconds at the start the game says **F1: menu and quit**.
 
 Controllers that the game does not know by their model now work. Many get their button layout from the community's list. One that is not on the list joins when you press a button on it. If its buttons are in the wrong places, swap them under **F1 → Change keys → Gamepad buttons**.
 
@@ -21,6 +25,10 @@ On a PC without a graphics card that supports Direct3D 12 or Vulkan, Windows off
 If the opening cannot be prepared during setup, for example on a slow PC, setup now says so. The game then compiles that part while you play, as before.
 
 Setup builds each version in a folder of its own and removes the ones of older versions when the new one is ready. Updates no longer pile up on the disk, and an update can no longer fail over the files of the version before. If the new build fails, the old files are still there. Your disc and saves are not in these folders.
+
+When the game is too slow, the log now says how busy the processor was and how long the game waited for the graphics card.
+
+Setup runs once more after this update. Your disc and saves stay in place.
 
 ## Changes in v0.1.25
 
