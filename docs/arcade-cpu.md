@@ -398,3 +398,44 @@ The slowest window fell to 26.00 FPS. A 540-interval corner sample at
 2× on the same cores averaged 10.43 FPS with audio starvation. Start
 at 1× on integrated graphics. Affinity does not simulate a different
 memory system or power budget.
+
+## Send the filtered window image after a depth read
+
+At 1× on integrated Intel Vulkan, a completed small depth probe can
+predict another one at the next refresh. The GS still draws the scene
+and copies the display into the field buffer in the original order. The
+worker can submit the final window filter after the depth copy, while
+the CPU uses its result. This leaves sharpening and edge AA enabled.
+The next acquire, resize, overlay update or shutdown drains a pending
+window pass even if the predicted read never arrives. This requires
+the submit worker. Set PS2_DEFER_PRESENT=0 for the previous ordering.
+
+Test on Windows with the same 15-car African Round replay as above.
+Use the normal limiter for the race and disable captures. Keep the
+window at 640×480 with fixed 512×480 internal resolution. The timed
+interval is 4,673 refreshes, including the last corner. Check audio
+and guest totals across all 5,370 refreshes of the replay.
+
+| Order | Host CPU | Mean FPS | Lowest 60-refresh FPS | p99 ms | Over 20 ms | Stretched audio s |
+|---|---:|---:|---:|---:|---:|---:|
+| Deferred | 58.2% | 58.76 | 43.66 | 24.75 | 254 | 22.21 |
+| Previous | 68.8% | 52.95 | 42.75 | 25.88 | 1,452 | 76.97 |
+| Deferred | 66.5% | 56.80 | 46.42 | 26.05 | 589 | 35.31 |
+| Deferred, host near saturation late in race | 56.4% | 52.97 | 33.20 | 35.63 | 1,305 | 44.57 |
+
+Each run ended at cycle 75,202,629,350, with 5,370 new pictures,
+83,958,615 primitives in the interval log, no interpreted instructions,
+no audio underruns and no dropped samples. In the last run, CPU usage
+exceeded 97% near the end and one interval reached 111.71 ms. Do not
+infer a fixed speedup from full runs under different host loads.
+
+To isolate scheduling, run the corner checkpoint uncapped with
+PS2_WAIT_STATS=1 and PS2_GPU_WGPU_TIME=60. In the initial prototype
+at 35–38% host CPU usage, control, candidate, candidate and control
+averaged 63.77, 72.90, 72.78 and 63.63 FPS. The median reported wait
+for downloads fell from 7.54–7.58 ms to 5.52–5.62 ms. The final patch
+also requires an actual depth probe and keeps overlays on the original
+path. Separate runs of that patch with scheduling on and off produced
+13 byte-identical pairs of game images. These are pre-filter captures.
+Run scripts/Test-DepthProbe.py on the patched backend to exercise the
+prediction, handoff and fallback drain without a GPU.

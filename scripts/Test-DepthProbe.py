@@ -25,6 +25,12 @@ def fixture(backend):
     adapter = gpu[start:gpu.index(";", gpu.index("g_fifo_intel =", start)) + 1]
     start = gpu.index("const bool nvidia =", gpu.index('os::env("PS2_EARLY_FIFO")'))
     policy = gpu[start:gpu.index(";", gpu.index("g_early_fifo =", start)) + 1]
+    start = gpu.index("struct DeferredPresent {")
+    present = gpu[start:gpu.index("}  // namespace post", start)]
+    start = gpu.index("const bool delay = async && present_view")
+    delay = gpu[start:gpu.index(";", start) + 1]
+    start = gpu.index("g_last_depth_read = sample &&")
+    predict = gpu[start:gpu.index(";", start) + 1]
     return r"""
 #include <cassert>
 #include <cstdint>
@@ -64,7 +70,61 @@ bool submit_batch(unsigned g_fifo_window, unsigned g_scale, unsigned count) {
     return start_early;
 }
 
+// Run the real handoff and fallback drain with a single-slot mock worker.
+using WGPUCommandEncoder = int*;
+using WGPUTextureView = int*;
+using WGPUTexture = int*;
+struct {
+    struct {
+        int *enc, *view, *texture;
+        bool writes, measure, blit;
+    } job;
+} state, *g_state = &state;
+int handles[3], jobs = 0;
+bool busy = false;
+void wait_job() { busy = false; }
+void go() {
+    assert(!busy);
+    auto &j = state.job;
+    assert(j.enc == handles && j.view == handles + 1 && j.texture == handles + 2);
+    assert(!j.writes && !j.measure && !j.blit);
+    ++jobs;
+    busy = true;
+}
+@present@
+std::uint64_t frame = 100;
+std::uint64_t frame_count() { return frame; }
+void check_present() {
+    for (unsigned flags = 0; flags < 1024; ++flags) {
+        const bool async = flags & 1, present_view = flags & 2;
+        const bool allow_defer = flags & 4, g_fifo_intel = flags & 8;
+        const bool sample = flags & 16;
+        struct { bool ready, depth_probe; } g_pending{bool(flags & 32), bool(flags & 64)};
+        struct { bool on; } g_overlay{bool(flags & 128)};
+        const bool g_profile_out = flags & 256;
+        const unsigned g_scale = flags & 512 ? 2 : 1;
+        std::uint64_t g_last_depth_read;
+        frame = 100;
+        @predict@
+        for (frame = 99; frame <= 102; ++frame) {
+            @delay@
+            assert(delay == (flags == 127 && (frame == 100 || frame == 101)));
+        }
+    }
+    for (bool immediate : {true, false}) {
+        state.job.writes = state.job.measure = state.job.blit = busy = true;
+        deferred = {handles, handles + 1, handles + 2};
+        int before = jobs;
+        if (immediate) send_present();
+        drain();  // also covers a missed prediction or a resize
+        drain();
+        assert(jobs == before + 1 && !busy);
+        assert(!deferred.enc && !deferred.view && !deferred.texture);
+    }
+}
+
 int main() {
+    check_present();
     assert(selected(0x8086, true, true));
     assert(!selected(0x8086, true, true, "0"));
     assert(!selected(0x8086, false, true));
@@ -106,6 +166,7 @@ int main() {
 }
 """.replace("@classify@", classify).replace("@size@", size).replace(
         "@schedule@", schedule).replace("@submit@", submit).replace(
+        "@present@", present).replace("@delay@", delay).replace("@predict@", predict).replace(
         "@adapter@", adapter).replace("@policy@", policy)
 
 
@@ -121,7 +182,7 @@ def main():
         subprocess.run([args.compiler, "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror",
                         *(["-static"] if os.name == "nt" else []), str(src), "-o", str(exe)], check=True)
         subprocess.run([exe], check=True, timeout=15)
-        print("PASS 2048 origins, four depth formats, color, size, scale and disable controls")
+        print("PASS 2048 origins, four depth formats, color, size, scale, deferred presentation and disable controls")
 
 
 if __name__ == "__main__":

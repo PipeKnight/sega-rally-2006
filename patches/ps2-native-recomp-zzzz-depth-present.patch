@@ -1,0 +1,119 @@
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -227,4 +227,6 @@
+ std::uint64_t g_vblanks = 0;
+ // Small FIFO reads can recur after the next large render target.
++// Only predict the next scanout from a completed, classified depth read.
++std::uint64_t g_last_depth_read = 0;
+ bool g_early_fifo = false, g_fifo_vulkan = false, g_fifo_intel = false;
+ std::uint32_t g_fifo_window = 0, g_fifo_prims = 0;
+@@ -3350,5 +3352,5 @@
+ }
+ 
+-void drain() {
++void wait_job() {
+     if (!g_state) return;
+     std::unique_lock<std::mutex> lock(g_state->mutex);
+@@ -3373,4 +3375,28 @@
+     g_state->busy = true;
+     g_state->cv.notify_all();
++}
++// The display compute pass has already copied VRAM to the field buffer.
++// Only its final window pass can follow the next depth read. All ordinary
++// drains (including resize, overlay, next acquire and exit) also submit it.
++// The drawing thread owns these handles until the worker takes them.
++struct DeferredPresent {
++    WGPUCommandEncoder enc = nullptr;
++    WGPUTextureView view = nullptr;
++    WGPUTexture texture = nullptr;
++} deferred;
++void send_present() {
++    if (!deferred.enc) return;
++    wait_job();
++    auto &j = g_state->job;
++    j.enc = deferred.enc;
++    j.view = deferred.view;
++    j.texture = deferred.texture;
++    j.writes = j.measure = j.blit = false;
++    deferred = {};
++    go();
++}
++void drain() {
++    send_present();
++    wait_job();
+ }
+ }  // namespace post
+@@ -3706,5 +3732,10 @@
+         return;
+     }
+-    post::drain();  // the last hand-over is submitted (and its picture presented) before anything of this one reaches the queue
++    // A native depth copy never touches the field or the blit uniforms.
++    // Wait for earlier draws without putting the window pass ahead of it.
++    if (post::deferred.enc && copy && copy->small_read && g_early_fifo &&
++        !post::g_blit_pending && std::none_of(g_commands.begin(), g_commands.end(),
++            [](const Command &c) { return c.pipeline == kDisplay; })) post::wait_job();
++    else post::drain();
+     finish_tiles(true);  // the helper's lists go into the arena before it is measured, copied or uploaded
+     place_shapes();
+@@ -3826,7 +3857,13 @@
+         wgpuCommandEncoderCopyBufferToBuffer(enc, g_query_resolve, 0, g_query_read, 0, 16);
+     }
++    static const bool allow_defer = os::env("PS2_DEFER_PRESENT") != "0";
++    const bool delay = async && present_view && allow_defer && g_fifo_intel && g_scale == 1 &&
++        g_last_depth_read && frame_count() - g_last_depth_read <= 1 && !g_profile_out && !g_overlay.on;
++    if (present_view) g_last_depth_read = 0;
++    WGPUCommandEncoder tail_enc = nullptr;
+     if (present_view) {
+         wt::Scope s(wt::kRenderPass);
+-        encode_present(enc, present_view, nullptr);
++        if (delay) tail_enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
++        encode_present(tail_enc ? tail_enc : enc, present_view, nullptr);
+     }
+     if (async) {
+@@ -3836,5 +3873,6 @@
+         j.data = g_data;
+         j.params = g_params;
+-        if (present_view) j.view = present_view, j.texture = post::g_present_texture;
++        if (tail_enc) post::deferred = {tail_enc, present_view, post::g_present_texture};
++        else if (present_view) j.view = present_view, j.texture = post::g_present_texture;
+         j.writes = post_writes;
+         j.blit = post_blit;
+@@ -5141,4 +5179,5 @@
+     const bool nvidia = (g_dx12_compiler || g_fifo_vulkan) && g_vendor_id == 0x10de;
+     g_early_fifo = early.empty() ? (nvidia || g_fifo_intel) : early == "1";
++    g_last_depth_read = 0;
+     g_fifo_window = g_fifo_prims = 0;
+     if (g_early_fifo) std::fprintf(stderr, "[gpu] Adaptive 1x/2x FIFO scheduling enabled\n");
+@@ -5953,5 +5992,5 @@
+     std::uint8_t *memory = nullptr;
+     std::uint32_t offset = 0, bytes = 0, serial = 0;
+-    bool busy = false, ready = false, small_read = false;
++    bool busy = false, ready = false, small_read = false, depth_probe = false;
+ } g_pending;
+ 
+@@ -5982,5 +6021,6 @@
+     // Empty and profiling submissions fall back to the standalone encoder.
+     submit(nullptr, combine && g_scale == 1 && !g_live && !g_bench.configured ? &copy : nullptr);
+-    post::drain();
++    if (copy.encoded && small_read && g_early_fifo) post::wait_job();
++    else post::drain();
+     wt::Scope s(wt::kCopy);
+     if (!copy.encoded) {
+@@ -5996,4 +6036,5 @@
+     g_pending.bytes = bytes;
+     g_pending.small_read = small_read;
++    g_pending.depth_probe = depth_probe;
+     g_pending.serial = serial;
+     g_pending.busy = true;
+@@ -6021,8 +6062,11 @@
+     // after a successful overlap should not disable the next overlap.
+     // Expire the prediction when downloads stop or the transfer changes.
++    g_last_depth_read = sample && g_pending.ready && g_pending.depth_probe ? frame_count() : 0;
+     g_fifo_window = sample && g_pending.ready ? 2 : 0;
+     g_fifo_prims = 0;
+     const bool done = g_pending.ready;
+     collect_download();
++    // Start the window pass while the CPU consumes the depth samples.
++    post::send_present();
+     return done;
+ }
