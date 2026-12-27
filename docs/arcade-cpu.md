@@ -439,3 +439,27 @@ path. Separate runs of that patch with scheduling on and off produced
 13 byte-identical pairs of game images. These are pre-filter captures.
 Run scripts/Test-DepthProbe.py on the patched backend to exercise the
 prediction, handoff and fallback drain without a GPU.
+
+## Packing VU0 flags on exit
+
+When a compiled VU0 program has no MAC or status readers, no FSSET and
+no dynamic call fallback, the most recent result determines the final
+MAC and low status bits. The generator keeps that vector and tracks
+sticky zero, sign and overflow across all written lanes. An exact VU0
+result can reach the maximum magnitude even when the last instruction
+does not. Stop, budget and interpreter exits also commit the flags.
+Use the generator's eager flag mode for comparison.
+
+Run `scripts/check_vu0_add.py` against a patched tree to compare the
+two calculations across 16 masks and 4,096 initial status words. In a
+separate African Round verification run, 76,197,376 compiled calls matched
+the interpreter's registers and memory. Another 6,443 calls used only the
+interpreter. All 13 pre-filter reference images matched.
+
+On the i7-12700, alternating old and new implementations on identical
+inputs in 16-call batches gave weighted medians of 144.33 and 132.01 ns
+per eligible call across 8,473 sampled pairs. Some short programs got
+slower. A separate timed run on UHD 770 with Vulkan at fixed 1x averaged
+59.21 FPS over 4,673 driving intervals, with 52.50 FPS in the slowest
+60-frame window. Audio stretching was still active. These timings do
+not demonstrate a sustained 60 FPS.
