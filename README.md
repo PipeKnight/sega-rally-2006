@@ -4,6 +4,12 @@
 
 On Windows, select **Skip this screen next time** to reuse the current disc when opening the portable EXE. Keep the disc image available. Hold **Shift** while opening the EXE to change settings or choose another disc. If the file moves, the picker opens again. Explicit launch arguments and managed launches keep their usual behavior.
 
+## Changes in the next version
+
+Not released yet.
+
+Setup builds each version in a folder of its own and removes the ones of older versions when the new one is ready. Updates no longer pile up on the disk, and an update can no longer fail over the files of the version before. If the new build fails, the old files are still there. Your disc and saves are not in these folders.
+
 ## Changes in v0.1.25
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.25)
@@ -285,5 +291,7 @@ The four face buttons, both shoulders and both stick clicks share one layout acr
 ### Windows setup recovery
 
 Setup checks the pinned backend archive before unpacking it in a temporary directory. If Windows tar fails, setup retries with .NET. A previously interrupted backend missing required files is moved aside as `incomplete-*` in the same setup folder once the replacement is ready. This recovery leaves your game image and saves in place.
+
+The folder of the patched sources is named after the archive and all patches, `backend-` on Windows, `linux-backend-` and `mac-backend-` with twelve digits. Setup removes other folders with such a name once the new build is ready. Under a link it touches nothing.
 
 [RetroAchievements sign-in and race startup](docs/retroachievements.md)
