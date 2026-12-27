@@ -18,7 +18,7 @@ Setup now also lets the graphics driver compile the game's shaders, so the first
 
 On a PC without a graphics card that supports Direct3D 12 or Vulkan, Windows offers only a stand-in driver of its own, and the start could crash in it. The game now leaves that driver alone: the processor draws the picture, and a note on the screen names the cause. That is usually too slow to play, so a card with Direct3D 12 or Vulkan (Metal on a Mac) is still needed.
 
-On Linux and macOS, setup no longer fails when preparing the opening takes too long on a slow PC. The game then compiles that part while you play.
+If the opening cannot be prepared during setup, for example on a slow PC, setup now says so. The game then compiles that part while you play, as before.
 
 Setup builds each version in a folder of its own and removes the ones of older versions when the new one is ready. Updates no longer pile up on the disk, and an update can no longer fail over the files of the version before. If the new build fails, the old files are still there. Your disc and saves are not in these folders.
 

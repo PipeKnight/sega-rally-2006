@@ -99,6 +99,14 @@ class SetupGoesOnTests(unittest.TestCase):
             result = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
             self.assertEqual((result.returncode, result.stdout), (0, f"progress 1.0 {message}\n"), result.stderr)
 
+    def test_a_failed_warm_up_says_so_with_its_exit_code(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/Warm-Stage.py"), "--disc", "none.iso", "--runner", str(Path(folder) / "missing"),
+                                  "--compiler", "clang++", "--cache", str(Path(folder) / "cache"), "--serial", "SLPM-66212", "--version", "1.00"],
+                                 capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        self.assertIn("did not finish", run.stderr)
+
     def test_windows_start_sets_the_program_it_passes_on(self):
         text = (ROOT / "scripts/Run-Windows.ps1").read_text(encoding="utf-8-sig")
         self.assertEqual("--program" in text, "$program = " in text)
