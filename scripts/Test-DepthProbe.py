@@ -19,9 +19,28 @@ def fixture(backend):
     size = gpu[start:gpu.index(";", start) + 1]
     start = gpu.index("const bool sample =", gpu.index("bool finish_download("))
     schedule = gpu[start:gpu.index(";", start) + 1]
+    start = gpu.index("const bool start_early = g_fifo_window")
+    submit = gpu[start:gpu.index(";", start) + 1]
+    start = gpu.index("g_fifo_vulkan = info.backendType")
+    adapter = gpu[start:gpu.index(";", gpu.index("g_fifo_intel =", start)) + 1]
+    start = gpu.index("const bool nvidia =", gpu.index('os::env("PS2_EARLY_FIFO")'))
+    policy = gpu[start:gpu.index(";", gpu.index("g_early_fifo =", start)) + 1]
     return r"""
 #include <cassert>
 #include <cstdint>
+#include <initializer_list>
+#include <string_view>
+
+// Exercise the selection on the actual Windows adapter after fallback.
+bool selected(unsigned g_vendor_id, bool vulkan, bool integrated, std::string_view early = {}) {
+    constexpr int WGPUBackendType_Vulkan = 1, WGPUAdapterType_IntegratedGPU = 1;
+    struct { unsigned vendorID; int backendType, adapterType; } info{g_vendor_id, vulkan, integrated};
+    bool g_fifo_vulkan, g_fifo_intel, g_early_fifo;
+    const bool g_dx12_compiler = !vulkan;
+    @adapter@
+    @policy@
+    return g_early_fifo;
+}
 
 enum Format { PSMZ32, PSMZ24, PSMZ16, PSMZ16S, PSMCT32 };
 bool overlap(Format spsm, unsigned w, unsigned h, unsigned bytes,
@@ -33,7 +52,38 @@ bool overlap(Format spsm, unsigned w, unsigned h, unsigned bytes,
     return sample;
 }
 
+namespace hw {
+bool active = false;
+bool enabled() { return active; }
+}
+bool g_live = false, g_profile_out = false;
+struct { bool capturing = false; } g_bench;
+bool submit_batch(unsigned g_fifo_window, unsigned g_scale, unsigned count) {
+    const auto g_fifo_prims = count;
+    @submit@
+    return start_early;
+}
+
 int main() {
+    assert(selected(0x8086, true, true));
+    assert(!selected(0x8086, true, true, "0"));
+    assert(!selected(0x8086, false, true));
+    assert(!selected(0x8086, true, false));
+    assert(selected(0x10de, false, false));
+    assert(selected(0x10de, true, false));
+    assert(!selected(0x1002, true, true));
+    assert(selected(0x1002, true, true, "1"));
+    constexpr unsigned threshold = 1800;
+    for (unsigned scale = 1; scale <= 8; ++scale) {
+        assert(submit_batch(1, scale, threshold) == (scale <= 2));
+        assert(!submit_batch(1, scale, threshold - 1));
+        assert(!submit_batch(0, scale, threshold));
+    }
+    for (bool* blocked : {&g_live, &hw::active, &g_bench.capturing, &g_profile_out}) {
+        *blocked = true;
+        assert(!submit_batch(1, 2, threshold));
+        *blocked = false;
+    }
     // At 512 pixels per row a 4x4 Z24 read can cross X, Y, or both.
     for (unsigned y = 0; y < 32; ++y) {
         for (unsigned x = 0; x < 64; ++x) {
@@ -41,7 +91,10 @@ int main() {
             for (int kind = PSMZ32; kind <= PSMZ16S; ++kind) {
                 auto depth = static_cast<Format>(kind);
                 assert(overlap(depth, 4, 4, bytes));
-                assert(!overlap(depth, 4, 4, bytes, 2));
+                assert(overlap(depth, 4, 4, bytes, 2));
+                assert(!overlap(depth, 4, 4, bytes, 2, false));
+                for (unsigned scale = 3; scale <= 8; ++scale)
+                    assert(!overlap(depth, 4, 4, bytes, scale));
                 assert(!overlap(depth, 4, 4, bytes, 1, false));
             }
             // Preserve the original single-page policy for other reads.
@@ -51,7 +104,9 @@ int main() {
         }
     }
 }
-""".replace("@classify@", classify).replace("@size@", size).replace("@schedule@", schedule)
+""".replace("@classify@", classify).replace("@size@", size).replace(
+        "@schedule@", schedule).replace("@submit@", submit).replace(
+        "@adapter@", adapter).replace("@policy@", policy)
 
 
 def main():
