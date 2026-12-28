@@ -14,6 +14,14 @@ respective builds.
 
 On Windows, select **Skip this screen next time** to reuse the current disc when opening the portable EXE. Keep the disc image available. Hold **Shift** while opening the EXE to change settings or choose another disc. If the file moves, the picker opens again. Explicit launch arguments and managed launches keep their usual behavior.
 
+## Changes in v1.0.1
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.1)
+
+On Apple Silicon, the new macOS ZIP puts the RecompLauncher profile next to the app. It tells the launcher which app to open for setup and play, so it can find the memory cards in the managed data folder. The DMG remains available for standalone installs. Existing save filenames and locations are unchanged.
+
+The renderer can now queue small depth reads as the camera moves, reducing the need to wait for a new page.
+
 ## Changes in v1.0.0
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.0) · [release notes](docs/RELEASE-1.0.0.md)
