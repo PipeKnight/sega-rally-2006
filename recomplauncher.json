@@ -26,7 +26,8 @@
     "opens": "game",
     "program": [
       "SegaRally2006Recomp-Windows-x64.exe",
-      "SegaRally2006Recomp-Linux-x64.AppImage"
+      "SegaRally2006Recomp-Linux-x64.AppImage",
+      "SegaRally2006Recomp.app"
     ],
     "args": [
       "--disc",
@@ -41,7 +42,8 @@
   "prepare": {
     "program": [
       "SegaRally2006Recomp-Windows-x64.exe",
-      "SegaRally2006Recomp-Linux-x64.AppImage"
+      "SegaRally2006Recomp-Linux-x64.AppImage",
+      "SegaRally2006Recomp.app"
     ],
     "args": [
       "--prepare",
