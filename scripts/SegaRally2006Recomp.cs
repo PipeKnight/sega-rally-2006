@@ -20,7 +20,7 @@ using System.Windows.Forms;
 internal static class SegaRally2006Recomp
 {
     internal const string Version = "1.0.0";
-    private const string Backend = "ps2-native-recomp-ead305f033643cf9d3239cf90acc2fb676a5052e.zip";
+    private const string Backend = "ps2-native-recomp-66b45270e204a3ab83f134ead6c286b1915c12f9.zip";
     private const string Help =
         "Sega Rally 2006 Recomp\n\n" +
         "SegaRally2006Recomp.exe [--disc PATH] [--data-dir PATH] [--setup-dir PATH]\n" +
