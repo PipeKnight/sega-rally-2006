@@ -24,10 +24,19 @@ def read_file(image, entry, maximum):
     return data
 
 
+def complete(image, files):
+    """An image that was cut off still starts, and the game waits for ever for the first film or course behind its end.
+    The size that the disc states is no measure: a good copy may leave out the empty sectors and the padding at its end."""
+    for name, (_, _, sector, length) in files.items():
+        if length and sector * 2048 + length > image.size and not name.rpartition("/")[2].startswith("DUMMY"):
+            raise ValueError(f"This disc image is incomplete: it ends before {name}. Copy the disc or the image again.")
+
+
 def inspect(image):
     files = {entry[0].upper(): entry for entry in image.files()}
     if "SYSTEM.CNF" not in files:
         raise ValueError("The DVD is missing SYSTEM.CNF.")
+    complete(image, files)
     config = read_file(image, files["SYSTEM.CNF"], 4096).decode("utf-8-sig")
     fields = {}
     for line in config.splitlines():

@@ -50,6 +50,18 @@ class Identification(unittest.TestCase):
         self.assertEqual(start["opens"], "game")
         self.assertIn("--direct", start["args"])
 
+    def test_a_cut_image_is_refused_and_one_without_its_padding_is_not(self):
+        image = Image("SLPM-66212")
+        image.add("MOV/LAST.DAT", b"film" * 2048)
+        disc.inspect(image)
+        image.size -= 1
+        with self.assertRaisesRegex(ValueError, "incomplete.*MOV/LAST.DAT"):
+            disc.inspect(image)
+        image = Image("SLPM-66212")
+        image.add("DUMMY.BIN", bytes(8192))
+        image.size -= 8192
+        disc.inspect(image)
+
     def test_repack_with_changed_resources_and_sector_order(self):
         serial = sorted(disc.RETAIL_SERIALS)[0]
         image = Image(serial)
