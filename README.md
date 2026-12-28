@@ -4,6 +4,16 @@
 
 On Windows, select **Skip this screen next time** to reuse the current disc when opening the portable EXE. Keep the disc image available. Hold **Shift** while opening the EXE to change settings or choose another disc. If the file moves, the picker opens again. Explicit launch arguments and managed launches keep their usual behavior.
 
+## Changes in v1.0.2
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.2)
+
+**On Linux with an NVIDIA card,** the game could suddenly drop to a few pictures a second and stay there until you closed it. It could also happen during setup, which then gave up preparing the opening. The game now notices this within a fraction of a second and goes on at its normal speed. This fix comes from my Battle Gear 3 port.
+
+**On Windows,** the last line of the setup now says when the opening could not be prepared in time. The game then compiles that part while you play.
+
+Setup builds the game once more after this update, so keep the disc image at hand. Your memory card, keys and settings stay.
+
 ## Changes in v1.0.1
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.1)
