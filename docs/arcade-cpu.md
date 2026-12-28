@@ -335,3 +335,160 @@ with a minimum of 59.37 FPS, a 22.93 ms maximum and no net audio
 stretch. A VU1 worker gave 59.59 FPS with a minimum
 of 53.44 FPS at 57% total load. Varying system load prevents a
 causal comparison. Repeat on the same input before changing defaults.
+
+## VU0 arithmetic and full Arcade races
+
+The generator handles ADD, SUB, MADD, MSUB and OPMSUB with three or
+four active components together. It uses integer exponent fields and
+one alignment guard bit. It keeps the existing multiply step separate
+from addition. Programs with fewer active components retain the scalar
+path. Run `python scripts/check_vu0_add.py BACKEND --compiler clang++`
+against the patched source tree. The check compares all exponent pairs,
+signed zero, cancellation and random inputs across four rounding modes.
+It also compiles the emitted OPMSUB expression to test the lane order.
+
+Use the Japanese 1.00 African Round grid, 15 cars, a warm cache, Vulkan,
+1× and automatic pacing. Restore field 9930, press Cross at 9933 for
+8060 fields and run to 15300. Time fields 10046–14718 inclusive without
+capture. Compare each 60-refresh window, advancing by one refresh.
+On the i7-12700 and RTX 4070 the following runs used 44 compiled VU0
+programs. The internal resolution was 512×480 throughout.
+
+| Output window | Mean FPS | Lowest 60-refresh FPS | 99th percentile ms | Longest frame ms |
+|---|---:|---:|---:|---:|
+| 640×480 | 59.99 | 59.86 | 16.73 | 17.69 |
+| 640×480 | 60.00 | 59.97 | 16.72 | 17.38 |
+| 1280×720 | 59.99 | 59.89 | 16.76 | 17.85 |
+
+No measured run exhausted the audio queue, dropped samples or needed
+time stretching. Host load varied. The figures describe this machine
+and replay only. For a throughput comparison use a separate uncapped
+run of fields 12660–13199. In control, candidate, candidate, control
+order the rates were 95.18, 105.89, 107.42 and 94.06 FPS respectively.
+Restore normal pacing for audio checks and gameplay.
+
+## Windows Vulkan checks at two internal resolutions
+
+Use the African Round replay above with a 640×480 window. Keep the
+original limiter on and Auto Scale off. Compare the 4,673 driving
+intervals without capture. Sample each sliding window of 60 intervals.
+The earlier build had the same VU0 code and only scheduled early at
+1× on NVIDIA. The current build also schedules at 2× and recognizes
+integrated Intel adapters on Windows Vulkan.
+
+| Adapter and internal resolution | Build | Mean FPS | Lowest 60-refresh FPS | p99 ms | Frames over 20 ms |
+|---|---|---:|---:|---:|---:|
+| UHD 770, 512×480 | Earlier | 44.87 | 35.29 | 30.11 | 3,552 |
+| UHD 770, 512×480 | Current | 54.53 | 44.63 | 25.17 | 1,093 |
+| RTX 4070, 1024×960 | Earlier | 55.04 | 40.27 | 24.87 | 768 |
+| RTX 4070, 1024×960 | Current | 59.84 | 53.00 | 18.23 | 22 |
+| RTX 4070, 1024×960 | Repeat | 59.94 | 56.90 | 17.75 | 14 |
+
+All five runs reached field 15300 at guest cycle 75,202,629,350.
+Each reported 5,370 new pictures, zero audio underruns and zero
+dropped samples. Time stretching remained active for 63.15 seconds
+on Intel and 1.39–1.49 seconds on NVIDIA in the current runs.
+Background load varied. The longest frame in one RTX run was 53.1 ms.
+These results do not establish locked 60 FPS.
+
+In separate capture runs, 16 Intel and 13 NVIDIA pictures matched the
+earlier build byte for byte. With process affinity limited to four
+efficiency cores of the i7-12700, UHD 770 averaged 40.62 FPS at 1×.
+The slowest window fell to 26.00 FPS. A 540-interval corner sample at
+2× on the same cores averaged 10.43 FPS with audio starvation. Start
+at 1× on integrated graphics. Affinity does not simulate a different
+memory system or power budget.
+
+## Send the filtered window image after a depth read
+
+At 1× on integrated Intel Vulkan, a completed small depth probe can
+predict another one at the next refresh. The GS still draws the scene
+and copies the display into the field buffer in the original order. The
+worker can submit the final window filter after the depth copy, while
+the CPU uses its result. This leaves sharpening and edge AA enabled.
+The next acquire, resize, overlay update or shutdown drains a pending
+window pass even if the predicted read never arrives. This requires
+the submit worker. Set PS2_DEFER_PRESENT=0 for the previous ordering.
+
+Test on Windows with the same 15-car African Round replay as above.
+Use the normal limiter for the race and disable captures. Keep the
+window at 640×480 with fixed 512×480 internal resolution. The timed
+interval is 4,673 refreshes, including the last corner. Check audio
+and guest totals across all 5,370 refreshes of the replay.
+
+| Order | Host CPU | Mean FPS | Lowest 60-refresh FPS | p99 ms | Over 20 ms | Stretched audio s |
+|---|---:|---:|---:|---:|---:|---:|
+| Deferred | 58.2% | 58.76 | 43.66 | 24.75 | 254 | 22.21 |
+| Previous | 68.8% | 52.95 | 42.75 | 25.88 | 1,452 | 76.97 |
+| Deferred | 66.5% | 56.80 | 46.42 | 26.05 | 589 | 35.31 |
+| Deferred, host near saturation late in race | 56.4% | 52.97 | 33.20 | 35.63 | 1,305 | 44.57 |
+
+Each run ended at cycle 75,202,629,350, with 5,370 new pictures,
+83,958,615 primitives in the interval log, no interpreted instructions,
+no audio underruns and no dropped samples. In the last run, CPU usage
+exceeded 97% near the end and one interval reached 111.71 ms. Do not
+infer a fixed speedup from full runs under different host loads.
+
+To isolate scheduling, run the corner checkpoint uncapped with
+PS2_WAIT_STATS=1 and PS2_GPU_WGPU_TIME=60. In the initial prototype
+at 35–38% host CPU usage, control, candidate, candidate and control
+averaged 63.77, 72.90, 72.78 and 63.63 FPS. The median reported wait
+for downloads fell from 7.54–7.58 ms to 5.52–5.62 ms. The final patch
+also requires an actual depth probe and keeps overlays on the original
+path. Separate runs of that patch with scheduling on and off produced
+13 byte-identical pairs of game images. These are pre-filter captures.
+Run scripts/Test-DepthProbe.py on the patched backend to exercise the
+prediction, handoff and fallback drain without a GPU.
+
+## Packing VU0 flags on exit
+
+When a compiled VU0 program has no MAC or status readers, no FSSET and
+no dynamic call fallback, the most recent result determines the final
+MAC and low status bits. The generator keeps that vector and tracks
+sticky zero, sign and overflow across all written lanes. An exact VU0
+result can reach the maximum magnitude even when the last instruction
+does not. Stop, budget and interpreter exits also commit the flags.
+Use the generator's eager flag mode for comparison.
+
+Run `scripts/check_vu0_add.py` against a patched tree to compare the
+two calculations across 16 masks and 4,096 initial status words. In a
+separate African Round verification run, 76,197,376 compiled calls matched
+the interpreter's registers and memory. Another 6,443 calls used only the
+interpreter. All 13 pre-filter reference images matched.
+
+On the i7-12700, alternating old and new implementations on identical
+inputs in 16-call batches gave weighted medians of 144.33 and 132.01 ns
+per eligible call across 8,473 sampled pairs. Some short programs got
+slower. A separate timed run on UHD 770 with Vulkan at fixed 1x averaged
+59.21 FPS over 4,673 driving intervals, with 52.50 FPS in the slowest
+60-frame window. Audio stretching was still active. These timings do
+not demonstrate a sustained 60 FPS.
+
+## First reads of a moving depth probe
+
+A small depth sample can cross a new page as the camera moves. With
+the GS queue active, the first visit now uses the same asynchronous
+copy as a repeated visit for depth rectangles up to 4 by 4. The CPU
+still needs the full span before consuming it. If the queued read
+fails, exact_download copies that span synchronously. Color reads
+and larger transfers retain the previous range history policy.
+Run scripts/Test-DepthProbe.py on the patched backend to exercise both
+paths, page crossings and the fallback.
+
+On the African Round replay above, the two 30-frame sections starting
+at 13850 and 13940 had no frames over 20 ms across six timed runs with
+this change. Separate captures matched the control for all 28 sampled
+frames before filtering. The following runs used Vulkan on UHD 770 at
+fixed 1x with a warm cache. The CPU column includes all host activity.
+
+| Run | Host CPU | Mean FPS | Worst consecutive 60 FPS | Max ms | Frames over 20 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control | 26.0% | 60.00 | 59.34 | 22.69 | 7 |
+| First reads queued | 25.7% | 60.00 | 59.94 | 17.21 | 0 |
+| Repeat | 21.8% | 60.01 | 59.94 | 18.00 | 0 |
+| Repeat with more host activity | 39.8% | 59.63 | 53.02 | 40.24 | 65 |
+
+A separate run at 21.9% host CPU reached 77.01 ms at 13833, outside
+both target sections. The two smooth runs do not establish a minimum
+frame rate under all conditions. Audio stretching remained active,
+with no queue underruns or dropped samples in the timed runs.

@@ -14,6 +14,50 @@ respective builds.
 
 On Windows, select **Skip this screen next time** to reuse the current disc when opening the portable EXE. Keep the disc image available. Hold **Shift** while opening the EXE to change settings or choose another disc. If the file moves, the picker opens again. Explicit launch arguments and managed launches keep their usual behavior.
 
+## Changes in v1.0.0
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.0) · [release notes](docs/RELEASE-1.0.0.md)
+
+The keyboard is now made for driving. W and S are throttle and brake, A and D or the left and right arrow keys steer, and Q and E change gear. The brake is no longer on the mouse. If you have changed any keys, yours stay; otherwise the new ones replace the old ones at the next start.
+
+For five seconds at the start the game says **F1: menu and quit**.
+
+Controllers that the game does not know by their model now work. Many get their button layout from the community's list. One that is not on the list joins when you press a button on it. If its buttons are in the wrong places, swap them under **F1 → Change keys → Gamepad buttons**.
+
+A controller that comes back after an empty battery or a loose cable belongs to the same player as before. A message says whose controller is gone or back. The last line under Gamepad buttons, Controllers, lets the players swap.
+
+On Linux without a window manager, full screen now fills the screen.
+
+Setup now also lets the graphics driver compile the game's shaders, so the first start no longer waits for them behind a black window. Setup takes a little longer for it.
+
+On a PC without a graphics card that supports Direct3D 12 or Vulkan, Windows offers only a stand-in driver of its own, and the start could crash in it. The game now leaves that driver alone: the processor draws the picture, and a note on the screen names the cause. That is usually too slow to play, so a card with Direct3D 12 or Vulkan (Metal on a Mac) is still needed.
+
+If the opening cannot be prepared during setup, for example on a slow PC, setup now says so. The game then compiles that part while you play, as before.
+
+Setup builds each version in its own folder. Once it is ready, setup removes older SDK folders marked for this game. It leaves unmarked folders from previous releases alone. Updates no longer pile up on the disk, and an update can no longer fail over the files of the version before. If the new build fails, the old files are still there. Your disc and saves are not in these folders.
+
+When the game is too slow, the log now says how busy the processor was and how long the game waited for the graphics card.
+
+Setup runs once more after this update. Your disc and saves stay in place.
+
+## Changes in v0.1.25
+
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.25)
+
+Version 0.1.24 was withdrawn before anyone downloaded it.
+
+**Linux:** If RecompLauncher stopped with "Linux tools are missing, outdated or damaged" after a complete setup, this update repairs the installation by itself during its setup, and your memory card stays as it is.
+
+Setup on Linux now also works on systems without `ar` and the other binutils programs, such as SteamOS. When you open the game without RecompLauncher, the disc can also be chosen with KDE's file dialog.
+
+When RecompLauncher starts the game on Windows, no empty console window stays beside it any more. The console can still flash for a moment at the start. The launcher profile now also says that **Play** opens the game directly.
+
+After a save, the copy of the memory card is prepared over several frames instead of all at once. This is meant to shorten the pause that can follow a save.
+
+The Windows, Linux and macOS packages now carry the same icon as the Quiver page.
+
+Setup runs once more after this update. Your disc and saves stay in place.
+
 ## Changes in v0.1.23
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v0.1.23)
@@ -278,4 +322,8 @@ The four face buttons, both shoulders and both stick clicks share one layout acr
 
 Setup checks the pinned backend archive before unpacking it in a temporary directory. If Windows tar fails, setup retries with .NET. A previously interrupted backend missing required files is moved aside as `incomplete-*` in the same setup folder once the replacement is ready. This recovery leaves your game image and saves in place.
 
+The source folder includes the ps2nr commit and the first twelve digits of the game SDK checksum. Linux and macOS also include the runner revision. Setup removes other folders with such a name once the new build is ready. Under a link it touches nothing.
+
 [RetroAchievements sign-in and race startup](docs/retroachievements.md)
+
+The button layouts of controllers that SDL does not know come from the community's [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) at commit `70f82c2cf9390c3f0add552eb36b60d360c4f91d`, unchanged, under the [zlib licence](third_party/gamecontrollerdb/LICENSE).

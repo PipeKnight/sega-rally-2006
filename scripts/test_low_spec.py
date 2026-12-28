@@ -150,7 +150,7 @@ class LowSpecTests(unittest.TestCase):
             self.assertNotIn("PS2_ONE_THREAD", env)
         for scale in ("auto", "2", "3", "4"):
             self.assertNotIn("PS2_NO_VU_THREAD", self.launch(scale, presentation="sdl"))
-        self.assertNotIn("PS2_NO_VU_THREAD", self.launch("1", presentation="standard", cpus=20))
+        self.assertNotIn("PS2_GPU_SUBMIT_THREAD", self.launch("1", presentation="sdl", cpus=20))
         self.assertNotIn("PS2_NO_VU_THREAD", self.launch("1", presentation="sdl", headless=True))
         self.assertEqual(self.launch("1", presentation="sdl",
                                      overrides={"PS2_NO_VU_THREAD": "0"})["PS2_NO_VU_THREAD"], "0")
@@ -162,13 +162,28 @@ class LowSpecTests(unittest.TestCase):
                 self.assertEqual(env["PS2_NO_VU_THREAD"], "1")
                 self.assertNotIn("PS2_ONE_THREAD", env)
                 self.assertNotIn("PS2_WINDOW_SIZE", env)
-        for count in (0, 5, 8):
-            self.assertNotIn("PS2_NO_VU_THREAD", self.launch("1", cpus=count))
+        self.assertNotIn("PS2_NO_VU_THREAD", self.launch("1", cpus=0))
         for scale in ("auto", "2", "3", "4"):
             self.assertNotIn("PS2_NO_VU_THREAD", self.launch(scale, cpus=1))
         self.assertNotIn("PS2_NO_VU_THREAD", self.launch("1", cpus=1, headless=True))
         env = self.launch("1", cpus=1, overrides={"PS2_NO_VU_THREAD": "0"})
         self.assertEqual(env["PS2_NO_VU_THREAD"], "0")
+
+    def test_native_vulkan_worker_budget(self):
+        submit, vu = "PS2_GPU_SUBMIT_THREAD", "PS2_NO_VU_THREAD"
+        for scale in ("1", None):
+            for count in (4, 5, 8, 20):
+                env = self.launch(scale, cpus=count)
+                self.assertEqual((env.get(submit), env.get(vu)), ("1", "1"))
+            for count in (0, 1, 2, 3):
+                self.assertNotIn(submit, self.launch(scale, cpus=count))
+        for override in ({submit: "0"}, {submit: "2"}, {vu: "0"}, {"PS2_EARLY_FIFO": "0"},
+                         {"PS2_ONE_THREAD": "1"}, {"PS2_GPU_BACKEND": "dx12"}):
+            env = self.launch("1", overrides=override)
+            for key in (submit, vu):
+                self.assertEqual(env.get(key), override.get(key), override)
+        self.assertNotIn(submit, self.launch("1", headless=True))
+        self.assertNotIn(submit, self.launch("2"))
 
     @unittest.skipUnless(os.name == "nt", "Windows affinity probe")
     def test_powershell_vu_worker_and_prepared_count(self):
@@ -177,6 +192,7 @@ class LowSpecTests(unittest.TestCase):
         text = path.read_text(encoding="utf-8-sig")
         keep = text.split("& $environment -Quiet -Keep", 1)[1].split("$env:GIT_CEILING_DIRECTORIES", 1)[0]
         self.assertIn("'PS2_NO_VU_THREAD'", keep)
+        self.assertIn("'PS2_ONE_THREAD'", keep)
         self.assertIn("'PS2_AUTO_SCALE'", keep)
         start = text.index("    # Match the prepared launcher")
         guard = text[start:text.index("    if ($ControllerLayout)", start)]
@@ -190,6 +206,11 @@ $parallelSubmit = $false
 $env:PS2_SCALE = '1'
 $env:PS2_AUTO_SCALE = '0'
 $env:PS2_NO_VU_THREAD = $null
+$env:PS2_GPU_BACKEND = 'vulkan'
+$env:PS2_GPU_SUBMIT_THREAD = $null
+$env:PS2_ONE_THREAD = $null
+$env:PS2_EARLY_FIFO = $null
+$env:PS2_SDL_RENDERER = $null
 function Test-WorkerSelection {
 """ + guard + r"""
 }
@@ -213,8 +234,14 @@ for ($n = 1; $n -le 5 -and $remaining; $n++) {
     $remaining = $remaining -bxor $lowest
     $self.ProcessorAffinity = [IntPtr]$mask
     $env:PS2_NO_VU_THREAD = $null
+    $env:PS2_GPU_SUBMIT_THREAD = $null
     Test-WorkerSelection
-    if (($env:PS2_NO_VU_THREAD -eq '1') -ne ($n -le 4)) { throw "CPU budget $n" }
+    if ($env:PS2_NO_VU_THREAD -ne '1') { throw "VU budget $n" }
+    if (($env:PS2_GPU_SUBMIT_THREAD -eq '1') -ne ($n -ge 4)) { throw "Submit budget $n" }
+    $env:PS2_NO_VU_THREAD = '0'
+    $env:PS2_GPU_SUBMIT_THREAD = $null
+    Test-WorkerSelection
+    if ($env:PS2_GPU_SUBMIT_THREAD -or $env:PS2_NO_VU_THREAD -ne '0') { throw "Override $n" }
 }
 exit 0
 """
@@ -241,6 +268,7 @@ exit 0
         self.assertNotIn("PS2_ONE_THREAD", self.launch("low-spec-single", headless=True))
         for scale in ("auto", "1", "2", "3", "4", "6", "8"):
             env = self.launch(scale)
-            for key in ("PS2_NO_VU_THREAD", "PS2_ONE_THREAD", "PS2_HW_CHECK_THREADS"):
+            self.assertEqual(env.get("PS2_NO_VU_THREAD"), "1" if scale == "1" else None)
+            for key in ("PS2_ONE_THREAD", "PS2_HW_CHECK_THREADS"):
                 self.assertNotIn(key, env)
             self.assertEqual(env["PS2_SCALE"], "2" if scale == "auto" else scale)

@@ -39,7 +39,7 @@ if (!$SetupDirectory -and !$LauncherAssembly -and
     $setup = Join-Path $local 'private-setup'
 }
 $backendRevision = 'ead305f033643cf9d3239cf90acc2fb676a5052e'
-$runnerRevision = 'setup-31'
+$runnerRevision = 'setup-39'
 $backend = Join-Path $setup "ps2-native-recomp-$backendRevision-c391e2028f8f"
 $toolchain = Join-Path $setup 'portable'
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
@@ -102,7 +102,13 @@ try {
                 [IO.Directory]::Move($Target, $saved)
                 Write-Warning "Preserved the incomplete backend in $saved"
             }
-            [IO.Directory]::Move($candidate, $Target)
+            # A virus scanner can hold new files briefly.
+            for ($attempt = 1; ; $attempt++) {
+                try { [IO.Directory]::Move($candidate, $Target); break }
+                catch [IO.IOException] { if ($attempt -ge 10) { throw } }
+                catch [UnauthorizedAccessException] { if ($attempt -ge 10) { throw } }
+                Start-Sleep -Milliseconds 500
+            }
         } finally {
             # Only this invocation's private staging directory is disposable.
             if ([IO.Directory]::Exists($stage) -and [IO.Path]::GetDirectoryName($stage) -eq $parent) {
@@ -144,9 +150,9 @@ try {
 
     $env:MSYSTEM = 'MINGW64'
     $env:PS2_JOBS = [string]$Jobs
-    & $environment -Quiet -Keep 'MSYSTEM', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_SDL_RENDERER', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
-        'PS2_SCALE', 'PS2_ROAD_AF', 'PS2_MIP_FILTER', 'PS2_PREWARM_ULTRA', 'PS2_AUTO_SCALE', 'PS2_NO_VU_THREAD', 'PS2_EARLY_FIFO', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
-        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_HITCH_LOG', 'PS2_SDL_TIMING', 'SDL_RENDER_DRIVER',
+    & $environment -Quiet -Keep 'MSYSTEM', 'PS2_START_HINT', 'PS2_JOBS', 'PS2_GS', 'PS2_GPU_BACKEND', 'PS2_SDL_RENDERER', 'PS2_EE_LIVE_BG', 'PS2_LANGUAGE',
+        'PS2_SCALE', 'PS2_ROAD_AF', 'PS2_MIP_FILTER', 'PS2_PREWARM_ULTRA', 'PS2_AUTO_SCALE', 'PS2_NO_VU_THREAD', 'PS2_EARLY_FIFO', 'PS2_DEFER_PRESENT', 'PS2_INTERP_RANGE', 'PS2_TILE_THREAD', 'PS2_GPU_SUBMIT_THREAD', 'PS2_GPU_LOW_POWER', 'PS2_PAD_PROFILE',
+        'PS2_WHEEL_FFB', 'PS2_WHEEL_FFB_INVERT', 'PS2_HITCH_LOG', 'PS2_SDL_TIMING', 'SDL_RENDER_DRIVER', 'PS2_ONE_THREAD',
         'PS2_GS_NATIVE32', 'PS2_GS_NATIVE_TRIANGLES', 'PS2_GS_DECODE_SPRITE', 'PS2_GS_TILE_BOUNDS'
     # The pinned SDK already contains this game's adaptations.
     $env:PS2_GS_PCSX2 = '0'
@@ -208,6 +214,16 @@ try {
         if ($Mode -eq 'Prepare') { $warmOptions += '--progress' }
         & $python -B -I (Join-Path $PSScriptRoot 'Warm-Stage.py') @warmOptions
         if ($LASTEXITCODE) { Write-Warning 'SR06 warm-up did not finish. Live compilation remains available.' }
+        # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
+        $cardOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler, '--cache', $runtime,
+            '--revision', $runnerRevision, '--video', $identity.video)
+        if ($Mode -eq 'Prepare') { $cardOptions += '--progress' }
+        & $python -B -I (Join-Path $PSScriptRoot 'Warm-Card.py') @cardOptions
+        $global:LASTEXITCODE = 0
+        $helperPath = Join-Path $PSScriptRoot 'Backend.ps1'
+        if ($PSVersionTable.PSVersion.Major -le 5) { $helperPath = [Management.Automation.WildcardPattern]::Escape($helperPath) }
+        . $helperPath
+        Remove-OldBackends $setup $backend
     }
     if ($Mode -eq 'Prepare') {
         Write-Output 'progress 1.0 Ready to play'
@@ -263,7 +279,7 @@ try {
         $env:PS2_AUTO_SCALE = if ($RenderScale -eq 'auto') { '1' } else { '0' }
         $env:PS2_SCALE = if ($RenderScale -eq 'auto') { '2' } else { $RenderScale }
     }
-    # Match the prepared launcher for SDL and CPU-constrained 1x Arcade runs.
+    # Match the prepared launcher for native-scale Arcade runs.
     if (!$Headless -and (!$env:PS2_SCALE -or $env:PS2_SCALE -eq '1') -and
         (!$env:PS2_AUTO_SCALE -or $env:PS2_AUTO_SCALE -eq '0') -and ($parallelSubmit -or $null -eq $env:PS2_NO_VU_THREAD)) {
         $available = [Environment]::ProcessorCount
@@ -275,11 +291,21 @@ try {
             # Keep the system count if Windows cannot report affinity.
         } finally { $current.Dispose() }
         if ($parallelSubmit -and $available -ge 4) { $env:PS2_GPU_SUBMIT_THREAD = '1' }
+        # Spend a spare worker on Vulkan submissions instead of VU1.
+        if ($available -ge 4 -and $env:PS2_SDL_RENDERER -ne '1' -and
+            (!$env:PS2_GPU_BACKEND -or $env:PS2_GPU_BACKEND -eq 'vulkan') -and
+            $null -eq $env:PS2_NO_VU_THREAD -and $null -eq $env:PS2_GPU_SUBMIT_THREAD -and
+            $null -eq $env:PS2_ONE_THREAD -and $env:PS2_EARLY_FIFO -ne '0') {
+            $env:PS2_GPU_SUBMIT_THREAD = '1'
+            $env:PS2_NO_VU_THREAD = '1'
+        }
         if ($null -eq $env:PS2_NO_VU_THREAD -and ($env:PS2_SDL_RENDERER -eq '1' -or ($available -gt 0 -and $available -le 4))) {
             $env:PS2_NO_VU_THREAD = '1'
         }
     }
     if ($ControllerLayout) { $env:PS2_PAD_PROFILE = $ControllerLayout }
+    # button layouts of controllers that SDL does not know
+    if (!$env:PS2_PAD_LIST) { $env:PS2_PAD_LIST = Join-Path $root 'third_party/gamecontrollerdb/gamecontrollerdb.txt' }
     if (!$Headless -and $RenderScale -in @('3', '4', '6', '8')) {
         if ($null -eq $env:PS2_TILE_THREAD) { $env:PS2_TILE_THREAD = '1' }
         if ($null -eq $env:PS2_GPU_SUBMIT_THREAD) { $env:PS2_GPU_SUBMIT_THREAD = '1' }

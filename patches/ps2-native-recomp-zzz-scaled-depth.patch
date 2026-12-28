@@ -1,0 +1,47 @@
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -227,5 +227,5 @@
+ std::uint64_t g_vblanks = 0;
+ // Small FIFO reads can recur after the next large render target.
+-bool g_early_fifo = false, g_fifo_vulkan = false;
++bool g_early_fifo = false, g_fifo_vulkan = false, g_fifo_intel = false;
+ std::uint32_t g_fifo_window = 0, g_fifo_prims = 0;
+ 
+@@ -4833,5 +4833,5 @@
+     bool selected_dx12 = false;
+     g_vendor_id = 0;
+-    g_fifo_vulkan = false;
++    g_fifo_vulkan = g_fifo_intel = false;
+ #ifdef _WIN32
+     g_prime_startup_uploads = false;
+@@ -4843,4 +4843,5 @@
+         // Use the active adapter even when the requested backend fell back.
+         g_fifo_vulkan = info.backendType == WGPUBackendType_Vulkan;
++        g_fifo_intel = g_fifo_vulkan && info.vendorID == 0x8086 && info.adapterType == WGPUAdapterType_IntegratedGPU;
+         g_prime_startup_uploads = (info.backendType == WGPUBackendType_Vulkan || info.backendType == WGPUBackendType_D3D12) &&
+                                   info.vendorID == 0x8086 && info.adapterType == WGPUAdapterType_IntegratedGPU &&
+@@ -5138,7 +5139,8 @@
+     if (const int tile = std::atoi(os::env("PS2_TILE").c_str()); tile == 4 || tile == 8 || tile == 16) g_tile = tile;
+     const std::string early = os::env("PS2_EARLY_FIFO");
+-    g_early_fifo = early.empty() ? ((g_dx12_compiler || g_fifo_vulkan) && g_vendor_id == 0x10de) : early == "1";
++    const bool nvidia = (g_dx12_compiler || g_fifo_vulkan) && g_vendor_id == 0x10de;
++    g_early_fifo = early.empty() ? (nvidia || g_fifo_intel) : early == "1";
+     g_fifo_window = g_fifo_prims = 0;
+-    if (g_early_fifo) std::fprintf(stderr, "[gpu] Adaptive 1x FIFO scheduling enabled\n");
++    if (g_early_fifo) std::fprintf(stderr, "[gpu] Adaptive 1x/2x FIFO scheduling enabled\n");
+     g_strips = os::env("PS2_GPU_STRIPS") == "1";
+     // PS2_GPU_STRIPS_RATIO: a batch gets lists per strip when they hold at most this many times the entries of its lists per tile (4 or more: always)
+@@ -5602,5 +5604,5 @@
+         // Split only at a natural boundary, at most once per depth read.
+         if (g_fifo_window) g_fifo_prims += static_cast<std::uint32_t>(b.prims.size() / kPrimWords);
+-        const bool start_early = g_fifo_window && g_scale == 1 &&
++        const bool start_early = g_fifo_window && g_scale <= 2 &&
+             g_fifo_prims >= 1800 &&
+             !g_live && !hw::enabled() && !g_bench.capturing && !g_profile_out;
+@@ -6009,5 +6011,5 @@
+     if (!g_pending.busy || g_pending.serial != serial) return false;
+     const bool diagnose = readback_log_enabled();
+-    const bool sample = g_early_fifo && g_scale == 1 && g_pending.small_read;
++    const bool sample = g_early_fifo && g_scale <= 2 && g_pending.small_read;
+     const auto started = (diagnose || sample) ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+     wt::Scope s(wt::kWait);

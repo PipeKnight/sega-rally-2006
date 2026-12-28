@@ -43,6 +43,13 @@ class Identification(unittest.TestCase):
                 self.assertEqual(identity["version"], "1.07")
                 self.assertEqual(identity["video"], "PAL" if serial.startswith("SLES") else "NTSC")
 
+    def test_play_opens_the_game(self):
+        # --direct skips our disc picker. RecompLauncher counts this as Straight to Game.
+        profile = Path(__file__).resolve().parents[1] / "recomplauncher.json"
+        start = json.loads(profile.read_text(encoding="utf-8"))["start"]
+        self.assertEqual(start["opens"], "game")
+        self.assertIn("--direct", start["args"])
+
     def test_repack_with_changed_resources_and_sector_order(self):
         serial = sorted(disc.RETAIL_SERIALS)[0]
         image = Image(serial)
