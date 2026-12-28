@@ -14,7 +14,10 @@ def fixture(backend):
     gs = (backend / "runtime/src/gs/gs.cpp").read_text(encoding="utf-8")
     gpu = (backend / "runtime/src/gs/gpu/gpu.cpp").read_text(encoding="utf-8")
     start = gs.index("const bool depth =", gs.index("void download_source("))
-    classify = gs[start:gs.index("gpu::download_async(", start)]
+    classify = gs[start:gs.index(";", gs.index("const bool depth_probe =", start))+1]
+    start = gs.index("std::vector<std::pair<std::uint32_t, std::uint32_t>> g_seen_ranges")
+    stop = gs.index("void exact_download()", start)
+    transfer = gs[start:gs.index("\n}", stop)+2]
     start = gpu.index("const bool small_read =", gpu.index("bool download_async("))
     size = gpu[start:gpu.index(";", start) + 1]
     start = gpu.index("const bool sample =", gpu.index("bool finish_download("))
@@ -56,6 +59,66 @@ bool overlap(Format spsm, unsigned w, unsigned h, unsigned bytes,
     struct { bool small_read; } g_pending{small_read};
     @schedule@
     return sample;
+}
+
+
+#include <algorithm>
+#include <utility>
+#include <vector>
+#define PS2_GPU
+namespace fifo {
+enum { PSMT8=6, PSMT4=7, kMemorySize=4194304 };
+unsigned bits_per_pixel(unsigned f) { return f==PSMZ16 || f==PSMZ16S ? 16 : 32; }
+unsigned page_address(unsigned base,unsigned stride,unsigned x,unsigned y,unsigned w,unsigned h) {
+    return base*256 + (x/w + stride*(y/h))*8192;
+}
+namespace queue {
+bool enabled;
+bool active() { return enabled; }
+}
+struct State { std::uint64_t bitbltbuf, trxpos, trxreg; };
+unsigned g_memory;
+namespace gpu {
+unsigned syncs, queued, waits, serial, off, bytes;
+bool complete;
+void download(unsigned, unsigned start=0, unsigned size=kMemorySize) {
+    ++syncs; off=start; bytes=size;
+}
+bool download_async(unsigned, unsigned start, unsigned size, unsigned tag, bool) {
+    ++queued; serial=tag; off=start; bytes=size; return complete;
+}
+bool finish_download(unsigned tag) {
+    assert(tag==serial); ++waits; return complete;
+}
+}
+#ifdef PS2_GPU
+@transfer@
+void check() {
+    using namespace gpu;
+    for (bool enabled : {false,true}) for (bool ready : {false,true})
+    for (unsigned format=PSMZ32;format<=PSMCT32;++format) for(unsigned w : {1u,4u,5u}) {
+        queue::enabled=enabled;
+        complete=ready;
+        g_seen_ranges.clear();
+        unsigned rows=bits_per_pixel(format)==16?64:32;
+        State s{(8u<<16)|(format<<24),63u|((rows-1)<<16),w|(4ull<<32)};
+        for (unsigned attempt=0;attempt<2;++attempt) {
+            syncs=queued=waits=0;
+            bool async=enabled && (attempt || (w<=4 && format!=PSMCT32));
+            download_source(s);
+            assert(queued==unsigned(async) && syncs==unsigned(!async));
+            assert(off==0 && bytes==(w==1?9u:10u)*8192);
+            exact_download();
+            exact_download();
+            assert(waits==unsigned(async) && syncs==unsigned(!async || !ready));
+            assert(off==0 && bytes==(w==1?9u:10u)*8192);
+        }
+        syncs=queued=0;
+        s.trxreg=0;
+        download_source(s);
+        assert(!queued && syncs==1 && bytes==kMemorySize);
+    }
+}
 }
 
 namespace hw {
@@ -124,6 +187,7 @@ void check_present() {
 }
 
 int main() {
+    fifo::check();
     check_present();
     assert(selected(0x8086, true, true));
     assert(!selected(0x8086, true, true, "0"));
@@ -164,7 +228,7 @@ int main() {
         }
     }
 }
-""".replace("@classify@", classify).replace("@size@", size).replace(
+""".replace("@transfer@", transfer).replace("@classify@", classify).replace("@size@", size).replace(
         "@schedule@", schedule).replace("@submit@", submit).replace(
         "@present@", present).replace("@delay@", delay).replace("@predict@", predict).replace(
         "@adapter@", adapter).replace("@policy@", policy)
@@ -182,7 +246,7 @@ def main():
         subprocess.run([args.compiler, "-std=c++20", "-O2", "-Wall", "-Wextra", "-Werror",
                         *(["-static"] if os.name == "nt" else []), str(src), "-o", str(exe)], check=True)
         subprocess.run([exe], check=True, timeout=15)
-        print("PASS 2048 origins, four depth formats, color, size, scale, deferred presentation and disable controls")
+        print("PASS first and repeated reads, fallback, 2048 origins, four depth formats, color, size, scale, deferred presentation and disable controls")
 
 
 if __name__ == "__main__":

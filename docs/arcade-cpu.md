@@ -463,3 +463,32 @@ slower. A separate timed run on UHD 770 with Vulkan at fixed 1x averaged
 59.21 FPS over 4,673 driving intervals, with 52.50 FPS in the slowest
 60-frame window. Audio stretching was still active. These timings do
 not demonstrate a sustained 60 FPS.
+
+## First reads of a moving depth probe
+
+A small depth sample can cross a new page as the camera moves. With
+the GS queue active, the first visit now uses the same asynchronous
+copy as a repeated visit for depth rectangles up to 4 by 4. The CPU
+still needs the full span before consuming it. If the queued read
+fails, exact_download copies that span synchronously. Color reads
+and larger transfers retain the previous range history policy.
+Run scripts/Test-DepthProbe.py on the patched backend to exercise both
+paths, page crossings and the fallback.
+
+On the African Round replay above, the two 30-frame sections starting
+at 13850 and 13940 had no frames over 20 ms across six timed runs with
+this change. Separate captures matched the control for all 28 sampled
+frames before filtering. The following runs used Vulkan on UHD 770 at
+fixed 1x with a warm cache. The CPU column includes all host activity.
+
+| Run | Host CPU | Mean FPS | Worst consecutive 60 FPS | Max ms | Frames over 20 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control | 26.0% | 60.00 | 59.34 | 22.69 | 7 |
+| First reads queued | 25.7% | 60.00 | 59.94 | 17.21 | 0 |
+| Repeat | 21.8% | 60.01 | 59.94 | 18.00 | 0 |
+| Repeat with more host activity | 39.8% | 59.63 | 53.02 | 40.24 | 65 |
+
+A separate run at 21.9% host CPU reached 77.01 ms at 13833, outside
+both target sections. The two smooth runs do not establish a minimum
+frame rate under all conditions. Audio stretching remained active,
+with no queue underruns or dropped samples in the timed runs.

@@ -1,0 +1,18 @@
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -300,9 +300,10 @@
+     }
+     const std::pair<std::uint32_t, std::uint32_t> range{first, end - first};
+-    if (queue::active() && std::find(g_seen_ranges.begin(), g_seen_ranges.end(), range) != g_seen_ranges.end()) {
+-        // The same tiny depth probe may straddle a page or a row of pages.
+-        // Its byte span includes the intervening pages when the row changes.
+-        const bool depth = spsm == PSMZ32 || spsm == PSMZ24 || spsm == PSMZ16 || spsm == PSMZ16S;
+-        const bool depth_probe = depth && w <= 4 && h <= 4;
++    // Depth samples move as the camera moves. A new page need not force
++    // a synchronous copy. The queued reader still waits for the entire
++    // requested span in exact_download, including on an async fallback.
++    const bool depth = spsm == PSMZ32 || spsm == PSMZ24 || spsm == PSMZ16 || spsm == PSMZ16S;
++    const bool depth_probe = depth && w <= 4 && h <= 4;
++    if (queue::active() && (depth_probe || std::find(g_seen_ranges.begin(), g_seen_ranges.end(), range) != g_seen_ranges.end())) {
+         gpu::download_async(g_memory, first, end - first, g_transfer_serial, depth_probe);
+         g_transfer_stale = true;
