@@ -34,6 +34,7 @@ class OpeningCache(unittest.TestCase):
         self.assertNotIn("PS2_AUDIO_DUMP", env)
         self.assertEqual(Path(env["PS2_VU0_RECORD"]), work / "vu0")
         self.assertEqual(env["PS2_THREADS"], "0")
+        self.assertEqual(env["PS2_PREWARM_STANDARD"], "0")
         self.assertEqual(env["PS2_VU_LIVE_DRAIN"], "1")
         card.write_bytes(b"throwaway profile")
         cache = Path(env["PS2_VU_LIVE"])
