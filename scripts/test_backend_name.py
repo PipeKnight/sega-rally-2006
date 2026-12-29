@@ -30,6 +30,8 @@ class BackendNameTests(unittest.TestCase):
         self.assertNotRegex(launcher, r"git\s+apply")
         mac = (SCRIPTS / "Package-macOS.sh").read_text(encoding="utf-8")
         self.assertIn("s/linux-ps2-native-recomp/mac-ps2-native-recomp/g", mac)
+        self.assertIn('if line.startswith(("revision=", "runner_revision="))', mac)
+        self.assertRegex(launcher, r"(?m)^runner_revision=setup-[0-9]+$")
         self.assertIn('digest[:12] + "-" + settings["runner_revision"]', mac)
 
 

@@ -92,7 +92,7 @@ exe = Path(sys.argv[1])
 root = Path(sys.argv[2]) / "Upgrade [test]"
 support = exe.parents[1] / "Resources"
 settings = dict(line.split("=", 1) for line in (support / "AppRun").read_text().splitlines()
-                if line.startswith("revision="))
+                if line.startswith(("revision=", "runner_revision=")))
 cache = root / "setup"
 prefix = "mac-ps2-native-recomp-" + settings["revision"]
 old = cache / prefix

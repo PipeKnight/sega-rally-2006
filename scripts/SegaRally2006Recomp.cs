@@ -19,7 +19,7 @@ using System.Windows.Forms;
 
 internal static class SegaRally2006Recomp
 {
-    internal const string Version = "1.0.2";
+    internal const string Version = "1.0.3";
     private const string Backend = "ps2-native-recomp-670a54a584f1c17ad9d5a79dc198b5431f2ef1e9.zip";
     private const string Help =
         "Sega Rally 2006 Recomp\n\n" +
