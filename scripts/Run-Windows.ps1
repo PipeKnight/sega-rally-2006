@@ -38,14 +38,14 @@ if (!$SetupDirectory -and !$LauncherAssembly -and
     ((Get-Item -LiteralPath (Join-Path $setup 'portable') -Force -ErrorAction SilentlyContinue).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     $setup = Join-Path $local 'private-setup'
 }
-$backendRevision = '66b45270e204a3ab83f134ead6c286b1915c12f9'
-$runnerRevision = 'setup-39'
-$backend = Join-Path $setup "ps2-native-recomp-$backendRevision-59aa56573eb0"
+$backendRevision = '4814ac0986bfa44f2387a50639f03c59c9d61b11'
+$runnerRevision = 'setup-40'
+$backend = Join-Path $setup "ps2-native-recomp-$backendRevision-076a74c8946b"
 $toolchain = Join-Path $setup 'portable'
 $archive = if ($BackendArchive) { (Resolve-Path -LiteralPath $BackendArchive).Path } else {
-    Join-Path $setup "ps2-native-recomp-$backendRevision-59aa56573eb0.zip"
+    Join-Path $setup "ps2-native-recomp-$backendRevision-076a74c8946b.zip"
 }
-$archiveHash = '59AA56573EB0B7A28A9A929B8867C79473E9579ACE1DE3EF1760A8B226452613'
+$archiveHash = '076A74C8946BF12B9E440B043DB902E3DBEB2671230B0300D09FBC38D53FAE70'
 $discPath = (Resolve-Path -LiteralPath $Disc).Path
 if (![IO.File]::Exists($discPath) -or [IO.Path]::GetExtension($discPath) -ine '.iso') {
     throw 'Choose an extracted PS2 DVD ISO.'
@@ -208,12 +208,16 @@ try {
     $compiler = Join-Path $toolchain 'llvm-mingw/bin/clang++.exe'
     & (Join-Path $toolchain 'python/python.exe') -B -I (Join-Path $PSScriptRoot 'Run-PreparedWindows.py') --stage-runtime $compiler $runner
     if ($LASTEXITCODE) { throw 'Could not stage the Windows runner dependencies. Run setup again.' }
+    $readyMessage = 'progress 1.0 Ready to play'
     if (!$Direct) {
         $warmOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler,
             '--cache', $runtime, '--serial', $identity.serial, '--version', $identity.version)
         if ($Mode -eq 'Prepare') { $warmOptions += '--progress' }
         & $python -B -I (Join-Path $PSScriptRoot 'Warm-Stage.py') @warmOptions
-        if ($LASTEXITCODE) { Write-Warning 'SR06 warm-up did not finish. Live compilation remains available.' }
+        if ($LASTEXITCODE) {
+            Write-Warning 'SR06 warm-up did not finish. Live compilation remains available.'
+            $readyMessage = 'progress 1.0 Setup complete. Cache preparation failed. First launch will compile during play.'
+        }
         # The graphics driver compiles the shaders now and not behind a black window. Its result never stops the setup.
         $cardOptions = @('--disc', $discPath, '--runner', $runner, '--compiler', $compiler, '--cache', $runtime,
             '--revision', $runnerRevision, '--video', $identity.video)
@@ -226,7 +230,7 @@ try {
         Remove-OldBackends $setup $backend
     }
     if ($Mode -eq 'Prepare') {
-        Write-Output 'progress 1.0 Ready to play'
+        Write-Output $readyMessage
         Write-Output $runner
         return
     }
