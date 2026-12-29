@@ -24,7 +24,7 @@ def run_bounded(command, work, env, log):
             if windows:
                 subprocess.run(
                     [str(Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"),
-                     "/PID", str(process.pid), "/T", "/F"],
+                     "/PID", str(process.pid), "/T", "/F"], stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     creationflags=subprocess.CREATE_NO_WINDOW, check=False,
                 )
