@@ -24,6 +24,23 @@ On Windows, select **Skip this screen next time** to reuse the current disc when
 
 Setup builds the game once more after this update, so keep the disc image at hand. Your memory card, keys and settings stay.
 
+### Release v1.0.4
+
+Published on 29 December 2026 from `5552d37`, built in [run 52519277273](https://github.com/PipeKnight/sega-rally-2006/actions/runs/52519277273). The commits after it are not part of this version.
+
+Checked with the finished files and the Japanese disc `SLPM-66212`, on Linux with an NVIDIA card:
+
+- [x] Checksums, and the contents of the packages against the commit.
+- [x] The update from v1.0.3: memory card and keys stayed as they were, and a quick save from v1.0.3 still loads.
+- [x] The whole setup, a start, the preparation of the graphics card and a start with each of the 35 choices of the launcher settings.
+- [x] One arcade race against 14 cars up to the result: 312 of 312 pictures and the sound are the same as in v1.0.3. The program only held the throttle and ran out of time.
+- [x] The game's data on an empty memory card, and a restart with it: 54 of 54 pictures and the sound are the same too.
+- [x] The finished EXE under Wine: its disc check with the right disc and a wrong one, and the begin of the setup.
+- [x] The start with an input as broken as on the affected PCs, on Windows on GitHub. A small program stood in for the game.
+- [ ] Whether the game saves a new best time. It does not save a race that you do not finish.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] AMD and Intel graphics cards, real controllers and wheels.
+
 ## Changes in v1.0.3
 
 On Windows, if Direct3D 12 falls back to the older FXC shader compiler, startup now skips shaders for unused resolutions. The first manual switch to a different scale can take longer. Auto keeps its fast return to 1×. DXC, Vulkan and Metal keep their existing behavior.
