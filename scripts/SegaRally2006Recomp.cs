@@ -39,6 +39,33 @@ internal static class SegaRally2006Recomp
     [DllImport("kernel32.dll")]
     private static extern bool FreeConsole();
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateJobObject(IntPtr security, string name);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetInformationJobObject(IntPtr job, int kind, byte[] limits, uint size);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+    // Whoever ends this program, for example in the Task Manager, ends only this one process. Windows then ends the setup or the
+    // game with it, because nobody else holds the job. From my port of the first WRC (1c14f6d).
+    private static IntPtr together;
+
+    private static bool EndTogether(bool wanted)
+    {
+        var limits = new byte[144];  // JOBOBJECT_EXTENDED_LIMIT_INFORMATION of a 64-bit program
+        if (wanted) limits[17] = 0x20;  // LimitFlags at 16: JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, 0x2000
+        return SetInformationJobObject(together, 9, limits, (uint)limits.Length);
+    }
+
+    private static void TieTogether()
+    {
+        together = CreateJobObject(IntPtr.Zero, null);
+        if (together == IntPtr.Zero || !EndTogether(true) || !AssignProcessToJobObject(together, Process.GetCurrentProcess().Handle))
+            Console.Error.WriteLine("The parts of the setup are not tied together");
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -154,6 +181,7 @@ internal static class SegaRally2006Recomp
             !options.Contains("-WindowSize") && !options.Contains("low-spec") && !options.Contains("low-spec-single") &&
             String.IsNullOrEmpty(Environment.GetEnvironmentVariable("PS2_WINDOW_SIZE")))
             AddOption(options, "-WindowSize", "1280x720");
+        TieTogether();
         string support = InstallSupport(data);
         if (direct)
         {
@@ -204,6 +232,8 @@ internal static class SegaRally2006Recomp
                 try { Task.WaitAll(said); } catch (AggregateException) { }
             }
             process.WaitForExit();
+            // An editor that the player opened from the game with keys.ini belongs to the job too. It stays open.
+            EndTogether(false);
             return process.ExitCode;
         }
     }
