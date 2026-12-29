@@ -1,8 +1,11 @@
 """Verify disc revisions and warm-up isolation without game data."""
 
+import contextlib
 import importlib.util
+import io
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -25,7 +28,9 @@ class OpeningCache(unittest.TestCase):
         self.args.runner.write_bytes(b"runner")
         self.suffix = ".dll" if os.name == "nt" else ".so"
 
-    def compile(self, command, work, env, log):
+    def compile(self, command, work, env, log, limit=0):
+        self.assertEqual("--frames-dir" in command, self.args.progress)
+        self.assertEqual(limit, 13000 if self.args.progress else 0)
         card = Path(command[command.index("--memcard") + 1])
         self.assertEqual(card.parent, work)
         self.assertEqual(work.parent, self.args.cache)
@@ -43,6 +48,40 @@ class OpeningCache(unittest.TestCase):
         frames = int(command[command.index("--frames") + 1])
         log.write_text(f"stopped after {frames} frames", encoding="ascii")
 
+    @unittest.skipUnless(os.name == "posix", "stops the game with a signal")
+    def test_the_setup_says_how_far_the_unseen_start_is(self):
+        # A game that draws 1000 pictures between two looks. Every look takes 20 seconds.
+        def run(limit, looks):
+            work = self.base / "work"
+            (work / "pictures").mkdir(parents=True, exist_ok=True)
+            now, seen = [0], []
+
+            def wait(process, timeout=None):
+                if timeout is None:
+                    return 0
+                now[0] += timeout
+                seen.append(timeout)
+                if len(seen) > looks:
+                    return 0
+                (work / f"pictures/frame_{len(seen) * 1000:05d}.ppm").touch()
+                raise subprocess.TimeoutExpired("runner", timeout)
+
+            with patch.object(stage.subprocess.Popen, "wait", wait), patch.object(stage.time, "monotonic", lambda: now[0]), \
+                    patch.object(stage.os, "killpg", create=True) as kill, contextlib.redirect_stdout(io.StringIO()) as out:
+                try:
+                    stage.run_bounded(["true"], work, dict(os.environ), self.base / "log", limit)
+                except subprocess.TimeoutExpired:
+                    self.assertTrue(kill.called)
+                    return "stopped", now[0], out.getvalue().splitlines()
+            return "finished", len(list((work / "pictures").iterdir())), out.getvalue().splitlines()
+
+        end, pictures, said = run(13000, 13)
+        self.assertEqual((end, pictures, len(said)), ("finished", 1, 13))  # the pictures before the newest one are deleted
+        self.assertEqual(said[0], "progress 0.91 Playing the start of the game unseen, picture 1000 of 13000, 20 s")
+        self.assertEqual(said[-1], "progress 0.98 Compiling the last programs, 260 s")
+        self.assertEqual(run(13000, 99)[:2], ("stopped", 900))  # a quarter of an hour is the end in any case
+        self.assertEqual(run(0, 99), ("stopped", 900, []))  # a build step has no pictures
+
     def test_old_opening_replays_grid_once_in_disposable_profile(self):
         self.args.cache.mkdir()
         vu = self.args.cache / "vu"
@@ -51,7 +90,8 @@ class OpeningCache(unittest.TestCase):
         old.write_bytes(b"old")
         previous = self.args.cache / f".easy-setup-opening-v2-{self.args.version}"
         previous.write_text(stage.runner_stamp(self.args.runner) + "\nvu/" + old.name + "\n")
-        with patch.object(stage, "run_bounded", side_effect=self.compile) as run:
+        self.args.progress = True
+        with patch.object(stage, "run_bounded", side_effect=self.compile) as run, contextlib.redirect_stdout(io.StringIO()):
             stage.warm(self.args)
             stage.warm(self.args)
         run.assert_called_once()
@@ -123,7 +163,7 @@ class OpeningCache(unittest.TestCase):
             self.assertEqual(runner.read_bytes(), b"working")
 
     def test_rebuilt_runner_refreshes_cache_without_replacing_existing_vector_code(self):
-        def prepared(command, work, env, log):
+        def prepared(command, work, env, log, limit=0):
             self.compile(command, work, env, log)
             with log.open("a", encoding="ascii") as output:
                 output.write("\n[vu] compiled in: 0 VU1 programs, 12 VU0 programs\n")
@@ -144,7 +184,7 @@ class OpeningCache(unittest.TestCase):
         self.assertFalse(self.args.cache.exists())
 
     def test_incomplete_run_never_marks_cache_ready(self):
-        def incomplete(command, work, env, log):
+        def incomplete(command, work, env, log, limit=0):
             self.compile(command, work, env, log)
             log.write_text("stopped early", encoding="ascii")
 

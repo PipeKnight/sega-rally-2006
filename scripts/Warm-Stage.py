@@ -8,10 +8,33 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
-def run_bounded(command, work, env, log):
+PICTURE_EVERY = 100
+
+
+def pictures_drawn(work):
+    # The way into the race says nothing for minutes. Its pictures show how far it is. Only the newest one stays: they are large.
+    pictures = sorted((work / "pictures").glob("frame_*.ppm"), key=lambda file: (len(file.name), file.name))
+    for old in pictures[:-1]:
+        try:
+            old.unlink()
+        except OSError:
+            pass  # still open on Windows, gone with the folder
+    return int(re.sub(r"\D", "", pictures[-1].stem) or 0) if pictures else 0
+
+
+def step(drawn, limit, seconds):
+    """What the player reads meanwhile. The last programs are still compiled after the last picture."""
+    drawn = min(drawn, limit)
+    doing = f"Playing the start of the game unseen, picture {drawn} of {limit}" if drawn + PICTURE_EVERY <= limit else "Compiling the last programs"
+    return 0.90 + 0.08 * drawn / limit, f"{doing}, {seconds} s"
+
+
+def run_bounded(command, work, env, log, limit=0):
+    """Stop a program that takes more than a quarter of an hour. With a number of pictures it is the game, and the setup tells how far it is."""
     windows = os.name == "nt"
     with log.open("wb") as output, subprocess.Popen(
         command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=output,
@@ -19,7 +42,16 @@ def run_bounded(command, work, env, log):
         creationflags=subprocess.CREATE_NO_WINDOW if windows else 0,
     ) as process:
         try:
-            status = process.wait(timeout=900)
+            start = time.monotonic()
+            while True:
+                left = start + 900 - time.monotonic()
+                try:
+                    status = process.wait(timeout=min(20, left) if limit else left)
+                    break
+                except subprocess.TimeoutExpired:
+                    if not limit or left <= 20:
+                        raise
+                    print("progress %.2f %s" % step(pictures_drawn(work), limit, int(time.monotonic() - start)), flush=True)
         except subprocess.TimeoutExpired:
             if windows:
                 subprocess.run(
@@ -124,6 +156,7 @@ def warm(args):
         if os.environ.get("PS2_GPU_BACKEND"):
             env["PS2_GPU_BACKEND"] = os.environ["PS2_GPU_BACKEND"]
         (work / "vu0").mkdir()
+        (work / "pictures").mkdir()
         env.update(
             PS2_VU0_RECORD=str(work / "vu0"),
             PS2_EE_LIVE=str(work / "ee"), PS2_VU_LIVE=str(work / "vu"),
@@ -142,9 +175,11 @@ def warm(args):
         command = [str(args.runner), "--disc", str(args.disc), "--game-dir", directory,
                    "--no-record", "--memcard", str(work / "temporary.ps2"),
                    mode, "--frames", str(limit)]
+        if args.progress:
+            command.extend(("--frames-dir", str(work / "pictures"), "--frame-every", str(PICTURE_EVERY)))
         for press in presses:
             command.extend(("--press", press))
-        run_bounded(command, work, env, log)
+        run_bounded(command, work, env, log, limit if args.progress else 0)
         suffix = ".dll" if os.name == "nt" else ".so"
         libraries = {kind: sorted((work / kind).glob(f"????????-*{suffix}")) for kind in ("ee", "vu")}
         output = log.read_text(encoding="utf-8", errors="replace")
