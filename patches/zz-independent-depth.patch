@@ -1,0 +1,63 @@
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -6037,6 +6037,37 @@
+     g_pending.busy = g_pending.ready = false;
+ }
+ 
++// The alpha test fails for every pixel in NEVER mode. FB_ONLY and RGB_ONLY then
++// suppress all depth stores in plot(). A snapshot writes scratch, not VRAM.
++// Check every destination page, including partially covered pages.
++bool independent_sprite(const std::uint32_t *s, const std::uint32_t *p,
++                        std::uint32_t offset, std::uint32_t bytes) {
++    if (p[0] != 0 || p[1] != 1 || !(s[0] & 64u) || (s[7] & 0x17u) != 0x10u) return false;
++    if (s[3] > 1 || !s[2] || (s[1] & 31u)) return false;
++    const unsigned x = p[2] & 65535u, y = p[2] >> 16;
++    const unsigned u = p[3] & 65535u, v = p[3] >> 16;
++    if (x > u || y > v || u >= 2048 || v >= 2048 || u >= s[2] * 64u) return false;
++    const auto r = pages(s[1], s[2], s[3], x, y, u, v);
++    return r.lo < r.hi && r.hi <= 4194304 && !r.overlaps(offset, std::uint64_t(offset) + bytes);
++}
++
++bool independent_depth_read(std::uint32_t offset, std::uint32_t bytes) {
++    if (g_commands.empty() || g_commands.size() > 4 || !bytes ||
++        std::uint64_t(offset) + bytes > 4194304) return false;
++    std::size_t next = 0;
++    for (const Command &c : g_commands) {
++        if (c.pipeline == kSnapshot) continue;
++        if (c.pipeline != kRaster || c.param >= g_param_records.size()) return false;
++        const auto &params = g_param_records[c.param];
++        if (params[1] != next || next + kPrimWords > g_shapes.begin ||
++            std::size_t(params[2]) + kSetupWords > g_arena.size()) return false;
++        if (!independent_sprite(g_arena.data() + params[2], g_shapes.words.data() + next,
++                                offset, bytes)) return false;
++        next += kPrimWords;
++    }
++    return next && next == g_shapes.begin;
++}
++
+ bool download_async(std::uint8_t *memory, std::uint32_t offset, std::uint32_t bytes, std::uint32_t serial, bool depth_probe) {
+     collect_download();
+     if (g_pending.busy) return false;
+@@ -6054,9 +6085,19 @@
+     static const bool combine = os::env("PS2_FAST_FIFO") != "0";
+     // The submit thread must finish queuing the copy before the map request.
+     // Empty and profiling submissions fall back to the standalone encoder.
+-    submit(nullptr, combine && g_scale == 1 && !g_live && !g_bench.configured ? &copy : nullptr);
+-    if (copy.encoded && small_read && g_early_fifo) post::wait_job();
+-    else post::drain();
++    // Leave independent sprites in FIFO order in the current arena.
++    // The full page copy still follows every previously submitted writer.
++    const bool independent = combine && depth_probe && g_early_fifo && g_fifo_intel &&
++        g_scale == 1 && !g_live && !hw::enabled() && !g_bench.configured &&
++        !g_profile_out && !post::g_blit_pending && post::deferred.enc &&
++        independent_depth_read(offset, bytes);
++    if (independent) {
++        post::wait_job();
++    } else {
++        submit(nullptr, combine && g_scale == 1 && !g_live && !g_bench.configured ? &copy : nullptr);
++        if (copy.encoded && small_read && g_early_fifo) post::wait_job();
++        else post::drain();
++    }
+     wt::Scope s(wt::kCopy);
+     if (!copy.encoded) {
+         WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);

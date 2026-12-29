@@ -492,3 +492,49 @@ A separate run at 21.9% host CPU reached 77.01 ms at 13833, outside
 both target sections. The two smooth runs do not establish a minimum
 frame rate under all conditions. Audio stretching remained active,
 with no queue underruns or dropped samples in the timed runs.
+
+## Reading depth before independent sprites
+
+The African Round replay has two full-screen sprites and a scratch
+snapshot between the display pass and the small depth download. The
+sprites have depth writes enabled in ZBUF. Their alpha test always fails
+and the failure action permits only color writes. The shader therefore
+leaves depth untouched.
+
+The 1x Intel Vulkan renderer can now read the requested pages while
+leaving those sprites queued. It checks every pending command, requires
+one sprite per raster batch and excludes color pages that might overlap
+the read. The existing fence still covers previously submitted work.
+Unknown operations, possible aliases and address wrap use the original
+order. This path requires deferred presentation. Setting
+`PS2_FAST_FIFO=0` disables it along with combined copies.
+
+Run `python scripts/Test-IndependentDepth.py BACKEND` after applying the
+patches. The test compiles the eligibility checks with synthetic inputs
+covering alpha failure modes, page aliasing and unsupported commands.
+
+In a separate validation build, reading again after submitting the
+sprites gave identical data for all 4,523 eligible transfers during the
+race. The other 150 race intervals kept the existing path. Six captures
+at fields 14015, 14033, 14053, 14065, 14083 and 14100 matched the control
+byte for byte. The tile lists also matched over the entire replay.
+
+The following Windows runs used the UHD 770 at 1x with three background
+workers and unrestricted CPU affinity for the game. They used no capture,
+extra read or GPU profiler. Host load varied between runs.
+
+| Version | Host CPU | Mean FPS | Worst consecutive 60 FPS | p99 ms | Frames over 20 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control | 76.6% | 52.06 | 42.21 | 26.18 | 1575 |
+| Early depth read | 74.6% | 54.29 | 45.63 | 24.81 | 1059 |
+
+Neither run lost audio samples or exhausted the audio queue. Both still
+needed tempo correction and fell below 60 FPS under heavy load.
+
+Two diagnostic replays alternated the original and new paths in 45-field
+periods, reversing the sequence for the second replay. After excluding two
+intervals per transition, 4,300 intervals per mode remained. Median time
+waiting for a mapped depth copy fell from 1.094 to 0.345 ms. Mean waiting
+time fell in 47 of the 50 blocks of 180 fields. The 99th percentile wait
+rose from 8.640 to 8.852 ms. The change helps typical reads but does not
+eliminate long waits.
