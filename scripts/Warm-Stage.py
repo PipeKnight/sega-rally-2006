@@ -25,7 +25,7 @@ def run_bounded(command, work, env, log):
                 subprocess.run(
                     [str(Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"),
                      "/PID", str(process.pid), "/T", "/F"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     creationflags=subprocess.CREATE_NO_WINDOW, check=False,
                 )
                 if process.poll() is None:

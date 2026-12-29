@@ -12,6 +12,20 @@ On Windows, if Direct3D 12 falls back to the older FXC shader compiler, startup 
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.2)
 
+**The game starts from RecompLauncher on every Windows PC.** On some it stopped after a finished setup with "Windows direct launch failed. [WinError 50] The request is not supported". The launcher handed on an input that Windows refuses to pass to another program. The game does not use it any more.
+
+**An interrupted setup now recovers.** If setup was closed while it unpacked the graphics library, half of the library stayed behind. Every later setup took it for complete, and the game could not be built. Setup now unpacks each library into a temporary folder and moves it into place only when it is complete. It also replaces a half-unpacked library that an earlier version left behind. I tested this on a real Windows with my Tokyo Xtreme Racer Drift 2 port, which has the same setup.
+
+**Setup shows what it is doing.** The progress used to stay at one number while the game was built. Now each build tool, each library and the steps of the build have their own line. The first setup can still take long on a slow processor.
+
+**Setup asks less of small computers.** It starts at most one compiler for each thread of the processor, and fewer when there is little memory. Before, it started up to eight on most computers. Set `PS2_JOBS` to choose the number yourself on Linux.
+
+**Setup keeps the three libraries it downloads** in `cache/setup/downloads`, so a later update does not load them again. It checks them each time before it uses them.
+
+**The game starts without a usable sound driver.** It used to quit at once. Now it plays without sound and says so in the log. Without sound, the game keeps its own speed. Both parts come from my Battle Gear 3 port.
+
+**An incomplete disc image** is now refused at the start of setup, for example after an interrupted copy.
+
 **On Linux with an NVIDIA card,** the game could suddenly drop to a few pictures a second and stay there until you closed it. It could also happen during setup, which then gave up preparing the opening. The game now notices this within a fraction of a second and goes on at its normal speed. This fix comes from my Battle Gear 3 port.
 
 **On Windows,** the last line of the setup now says when the opening could not be prepared in time. The game then compiles that part while you play.
