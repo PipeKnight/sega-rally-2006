@@ -34,6 +34,22 @@ Setup builds the game once more after this update, so keep the disc image at han
 
 Setup does not build the game again after an update from v1.0.4. Your memory card, keys and settings stay.
 
+### Release v1.0.5
+
+Published on 31 December 2026 from `6d02625`, built in [run 52644397896](https://github.com/PipeKnight/sega-rally-2006/actions/runs/52644397896). The commits after it are not part of this version.
+
+Checked with the finished files and the Japanese disc `SLPM-66212`, on Linux with an NVIDIA card:
+
+- [x] Checksums, and the contents of all packages against the commit.
+- [x] The whole setup into an empty folder, and two starts.
+- [x] The update from v1.0.4: it does not build the game again. Memory card and keys stayed as they were, a quick save from v1.0.4 still loads, and 4 of 4 pictures are the same as in v1.0.4.
+- [x] A second start while the game runs: it is refused, the first game goes on and its memory card stays as it was.
+- [x] The finished EXE under Wine: its version, its disc check with the right disc and a wrong one, and the begin of the setup. A stand-in took the place of the game.
+- [x] The finished EXE, marked as a file from a browser, on Windows on GitHub with a made-up disc: the setup gets as far as the compiler, with `--prepare` and by double-click.
+- [ ] A race, the sound, the choices of the launcher settings and the preparation of the graphics card. They were checked in v1.0.4, and the game is the same.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] AMD and Intel graphics cards, real controllers and wheels.
+
 ## Changes in v1.0.4
 
 [Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.4)
