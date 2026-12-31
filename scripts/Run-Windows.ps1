@@ -93,6 +93,7 @@ try {
     . $helperPath
     $environment = Join-Path $toolchain 'env.ps1'
     Initialize-VerifiedTools $toolchain (Join-Path $sources 'scripts/portable.ps1') $LauncherAssembly -ReadOnly:$Direct -Progress:($Mode -eq 'Prepare')
+    if (!$Direct) { Repair-CompilerSearch (Join-Path $toolchain 'cmake') }
     $env:GIT_CEILING_DIRECTORIES = $setup
     if ($backendStage -and $Mode -eq 'Prepare') { Write-Output 'progress 0.15 Preparing the source code' }
     if ($backendStage) { Install-PatchedBackend (Join-Path $toolchain 'mingit/cmd/git.exe') $sources $patchFolder $backend }
