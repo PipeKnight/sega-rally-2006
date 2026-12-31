@@ -4,7 +4,7 @@
 
 The EXE is marked as downloaded, as a browser does it. It runs as RecompLauncher starts it (--prepare) and as a double-click does once a disc is chosen.
 --over: an older EXE sets the same folder up first, once broken off at the tools and once up to the compiler, then the new one goes over it.
-The tools come from their own sites, about 300 MB. The site of BusyBox refuses GitHub's machines: there the setup ends at that tool, and without
+The tools come from their own sites, about 300 MB. The site of BusyBox refuses GitHub's machines or does not answer them: there the setup ends at that tool, and without
 --needs-compiler this counts as passed when all the others were installed. No game data.
 After my WRC Rally Evolved port (655d29b)."""
 import argparse
@@ -22,6 +22,7 @@ import time
 PROGRAM = "SLPM_662.12"
 VIDEO = "NTSC"
 FILES = ("DATA.FAI", "DATA.FAB", "MOVIE/TITLE01.SFD")  # what the check of the disc looks for besides the boot program
+OTHER_TOOLS = ("llvm-mingw", "cmake", "ninja", "python", "mingit")
 TOOLS_STEP = r"first setup|usually takes|Restoring |Build tool|^  (\d+ of \d+ MB|checksum|unpacking|checking|setting up|trying again)"
 COMPILER = r"\[[1-9]\d*/\d+\] (Building|Linking)|progress 0\.[2-9]\d* (Building|Compiling)"
 
@@ -59,6 +60,13 @@ def disc(path):
     volume[156:190] = entry(b"\0", 18, 2048, 2)
     content[16], content[17] = bytes(volume), b"\xffCD001\1"
     path.write_bytes(b"".join(content.get(n, b"").ljust(2048, b"\0") for n in range(at)))
+
+
+def only_busybox_refused(said, tools):
+    """Did the setup end because BusyBox's site refuses this machine or does not answer it, with every other tool in its place in the folder TOOLS?"""
+    end = re.sub(r"\s", "", "\n".join(said.splitlines()[-60:]))  # PowerShell breaks long lines anywhere, also inside a word
+    refused = re.search(r"Couldnotreachhttps://frippery\.org/\S{0,300}?(\(403\)|\(429\)|\(5\d\d\)|Unabletoconnect|timedout)", end) is not None
+    return refused and all((tools / name / ".installed").is_file() for name in OTHER_TOOLS)
 
 
 def run(exe, arguments, until, launcher, log, limit=3600):
@@ -108,31 +116,30 @@ def main():
     with open(f"{new}:Zone.Identifier", "w") as mark:
         mark.write("[ZoneTransfer]\nZoneId=3\n")
 
-    def check(name, exe, arguments, launcher=True, until=COMPILER, old=False):
+    def check(name, exe, arguments, tools, launcher=True, until=COMPILER, old=False):
         said, reached = run(exe, arguments, until, launcher, logs / f"{name}.log")
-        tools = re.findall(r"^Restoring (\S+)", said, re.M)
-        end = "\n".join(said.splitlines()[-60:])
-        refused = not args.needs_compiler and "mingit" in tools and "frippery.org" in end and re.search("403|Forbidden", end) is not None
+        fetched = re.findall(r"^Restoring (\S+)", said, re.M)
+        refused = not args.needs_compiler and only_busybox_refused(said, tools)
         good = "network location" not in said and (reached or refused)
-        result = "the compiler works" if reached else "all tools but BusyBox, whose site refuses this machine" if refused else "STOPPED: " + " / ".join(said.splitlines()[-4:])[:600]
-        print(f"{'ok   ' if good or old else 'WRONG'} {name}: {result}; tools installed now: {', '.join(tools) or 'none'}", flush=True)
+        result = "the compiler works" if reached else "all tools but BusyBox, whose site does not serve this machine" if refused else "STOPPED: " + " / ".join(said.splitlines()[-4:])[:600]
+        print(f"{'ok   ' if good or old else 'WRONG'} {name}: {result}; tools not there before: {', '.join(fetched) or 'none'}", flush=True)
         if not good and not old:
             faults.append(name)
 
     def prepare(data):
         return ["--prepare", "--disc", image, "--data-dir", data, "--setup-dir", data / "cache/setup"]
     first = work / "from the launcher/recompdata"
-    check("marked, --prepare", new, prepare(first))
+    check("marked, --prepare", new, prepare(first), first / "cache/setup/portable")
     beside = new.parent / "SegaRally2006RecompData/cache/setup"
     if not beside.exists() and (first / "cache/setup/portable").exists():
         shutil.copytree(first / "cache/setup/portable", beside / "portable")  # not 300 MB once more
-    check("marked, double-click with a chosen disc", new, ["--disc", image], launcher=False)
+    check("marked, double-click with a chosen disc", new, ["--disc", image], beside / "portable", launcher=False)
     for exe in args.over:
         name = exe.parent.name or exe.stem
         for how, until in (("half of its tools", r"^\[3/6\]|Restoring ninja|\(ninja\)"), ("up to its compiler", COMPILER)):
             data = work / f"over {name}, {how}/recompdata"
-            check(f"{name}, {how}", exe.resolve(), prepare(data), until=until, old=True)
-            check(f"over {name}, {how}", new, prepare(data))
+            check(f"{name}, {how}", exe.resolve(), prepare(data), data / "cache/setup/portable", until=until, old=True)
+            check(f"over {name}, {how}", new, prepare(data), data / "cache/setup/portable")
     print(f"logs: {logs}")
     if faults:
         sys.exit("Failed: " + ", ".join(faults))
