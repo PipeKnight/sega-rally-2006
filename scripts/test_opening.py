@@ -113,6 +113,7 @@ class OpeningCache(unittest.TestCase):
                     stage.warm(self.args)
                 self.assertEqual(run.call_args.args[2]["PS2_GPU_BACKEND"], "vulkan")
         self.assertFalse(marker.exists())
+        self.args.progress = True  # a start would go on without it, see test_one_attempt.py
         with patch.object(stage, "run_bounded", side_effect=self.compile) as run:
             stage.warm(self.args)
             stage.warm(self.args)
