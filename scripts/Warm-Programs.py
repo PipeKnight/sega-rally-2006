@@ -22,6 +22,7 @@ from pathlib import Path
 MARKER = ".easy-setup-programs-v1"
 TRIED = ".easy-setup-programs-tried"
 MEMORY = 16384  # bytes of code memory of vector unit 1
+SMALL = 1024  # a module of this size or less can lie beside a large one
 JUMPS = (0x20, 0x21, 0x24, 0x25)  # B, BAL, JR, JALR
 
 
@@ -71,15 +72,77 @@ def starts(start, code):
     return sorted(found)
 
 
+def reached(memory, start, edge=()):
+    """All places that a program can come to from its start, as the runner follows it. Jumps through a register lead nowhere here, and the way ends at an edge."""
+    seen, todo = set(), [start]
+    while todo:
+        place, last = todo.pop(), False
+        while place not in seen:
+            seen.add(place)
+            if last or place in edge:
+                break
+            low, up = struct.unpack_from("<II", memory, place)
+            kind, last = low >> 25, bool(up >> 30 & 1)
+            if not up >> 31 and kind in (*JUMPS, 0x28, 0x29, 0x2C, 0x2D, 0x2E, 0x2F):
+                if kind not in (0x24, 0x25):
+                    todo.append((place + 8 + ((low & 0x7FF) - (low & 0x400) * 2) * 8) % MEMORY)
+                if kind in (0x21, 0x25):  # a call comes back
+                    todo.append((place + 16) % MEMORY)
+                last = last or kind in JUMPS
+            place = (place + 8) % MEMORY
+    return seen
+
+
+def together(parts):
+    """Start and code memory of programs that go on in another module. Sega Rally keeps a large module in the vector unit and swaps small ones beside it: tables
+    of jumps into the large one and its routines. With one module in the memory such a program is not the one that the game starts. Only those small modules
+    are exchanged that a program comes to."""
+    known = set()
+    for base, code in parts:
+        if len(code) <= SMALL:
+            continue
+        beside = {}
+        for start, small in parts:
+            if len(small) <= SMALL and (start + len(small) <= base or start >= base + len(code)):
+                beside.setdefault(start, []).append(small)
+        room = {start: set(range(start, start + max(map(len, choice)), 8)) for start, choice in beside.items()}
+        todo = [({}, place) for place in starts(base, code)]
+        todo += [({start: small}, place) for start, choice in beside.items() for small in choice for place in starts(start, small)]
+        while todo:
+            taken, place = todo.pop()
+            memory = bytearray(MEMORY)
+            for start, part in ((base, code), *taken.items()):
+                memory[start:start + len(part)] = part
+            loaded = set().union(*(range(start, start + len(part), 8) for start, part in ((base, code), *taken.items())))
+            empty = set().union(*(room[start] for start in room if start not in taken)) - loaded
+            way = reached(memory, place, empty)
+            if not way <= loaded | empty:  # it runs into memory that nobody fills, so these modules do not belong together
+                continue
+            if way & empty:
+                start = next(start for start in room if start not in taken and way & empty & room[start])
+                todo += [({**taken, start: small}, place) for small in beside[start]
+                         if all(start + len(small) <= other or start >= other + len(part) for other, part in taken.items())]
+                continue
+            if sum(not way.isdisjoint(range(start, start + len(part), 8)) for start, part in ((base, code), *taken.items())) < 2:
+                continue
+            key = b"".join(struct.pack("<H", at) + memory[at:at + 8] for at in sorted(way))
+            if key not in known:
+                known.add(key)
+                yield place, bytes(memory)
+
+
 def images(program, first=0):
     """Name and content of a file for each start, numbered from first on: the code memory with the module in it, as the runner takes them from PS2_VU_PREPARE."""
-    number = first
-    for start, code in modules(program):
+    number, parts = first, list(modules(program))
+    for start, code in parts:
         memory = bytearray(MEMORY)
         memory[start:start + len(code)] = code
         for place in starts(start, code):
             yield f"{number}_{place:04X}.bin", bytes(memory)
             number += 1
+    for place, memory in together(parts):
+        yield f"{number}_{place:04X}.bin", memory
+        number += 1
 
 
 def boot_programs(runner, program=None):

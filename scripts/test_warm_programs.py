@@ -112,6 +112,31 @@ class ProgramsTests(unittest.TestCase):
         for tail in range(1, 9):  # a file of any length
             self.assertEqual(list(programs.modules(program + bytes(tail))), [(0, code)])
 
+    def test_small_modules_are_put_beside_the_large_one(self):
+        def pair(low=0x8000033C, up=0x2FF):
+            return struct.pack("<II", low, up)
+
+        def jump(kind, here, there):
+            return pair(kind << 25 | (there - here - 8) // 8 & 0x7FF)
+
+        end, back = pair(up=0x2FF | 1 << 30), pair(0x24 << 25)
+        tables = [jump(0x20, 0, 0x800) + pair(up=up) + end + pair() for up in (0x2FF, 0x2FE)]
+        routines = [back + pair(up=up) for up in (0x2FF, 0x2FD)]
+        large = jump(0x21, 0x800, 0x100) + pair() + end + pair() * 195 + end + pair()
+        lost = jump(0x20, 0x200, 0x3000) + pair() * 3  # jumps to where nothing is ever loaded
+        parts = [(0, tables[0]), (0, tables[1]), (0x100, routines[0]), (0x100, routines[1]), (0x200, lost), (0x800, large)]
+        program = b"\x7fELF" + b"".join(bytes(4 * (i > 0)) + struct.pack("<I", 0x4A000000 | len(code) // 8 << 16 | start // 8) + code
+                                       for i, (start, code) in enumerate(parts))
+        self.assertEqual(list(programs.modules(program)), parts)
+        found = list(programs.together(parts))
+        self.assertEqual(len(found), 6)
+        seen = {(place, memory[:32] if place == 0 else b"", memory[0x100:0x110]) for place, memory in found}
+        self.assertEqual(seen, {(0x800, b"", one) for one in routines} | {(0, table, one) for table in tables for one in routines})
+        self.assertTrue(all(memory[0x800:0x800 + len(large)] == large for _, memory in found))
+        names = [name for name, _ in programs.images(program)]
+        self.assertEqual([int(name.split("_")[0]) for name in names], list(range(len(names))))
+        self.assertEqual(len(names), sum(len(programs.starts(start, code)) for start, code in parts) + 6)
+
     def test_a_disc_is_prepared_once_and_again_for_another_runner(self):
         with self.simulate(loaded=5):
             said = self.warm()
