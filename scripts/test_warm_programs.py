@@ -112,6 +112,22 @@ class ProgramsTests(unittest.TestCase):
         for tail in range(1, 9):  # a file of any length
             self.assertEqual(list(programs.modules(program + bytes(tail))), [(0, code)])
 
+    def test_places_behind_a_kick_and_in_registers_are_found(self):
+        def module(*changes):
+            pairs = [(0x8000033C, 0x2FF)] * 40
+            for place, low, *up in changes:
+                pairs[place] = (low, up[0] if up else 0x2FF)
+            return b"".join(struct.pack("<II", *one) for one in pairs)
+
+        kick, back = 0x800006FC, 0x24 << 25 | 15 << 11
+        self.assertEqual(programs.starts(0x400, module((3, kick | 5 << 11), (9, kick, 0x2FF | 1 << 31), (39, kick))), [0x400, 0x420])
+        # IADDIU vi15, vi00, place: 0x88 * 8 = 0x440; the second one lies outside, the third goes into a register that no jump uses
+        put = [8 << 25 | register << 16 | (place // 8 & 0x7FF) for register, place in ((15, 0x440), (15, 0x800), (14, 0x448))]
+        self.assertEqual(programs.starts(0x400, module(*enumerate(put), (38, back))), [0x400, 0x440])
+        # BAL vi15 to place 20, which adds 3 to where it returns: 2 + 2 + 3
+        call, number, add = 0x21 << 25 | 15 << 16 | 20 - 2 - 1, 0x80000032 | 9 << 16 | 3 << 6, 0x80000030 | 15 << 6 | 15 << 11 | 9 << 16
+        self.assertEqual(programs.starts(0, module((0, number), (2, call), (20, add), (38, back))), [0, 4 * 8, 7 * 8])
+
     def test_small_modules_are_put_beside_the_large_one(self):
         def pair(low=0x8000033C, up=0x2FF):
             return struct.pack("<II", low, up)
