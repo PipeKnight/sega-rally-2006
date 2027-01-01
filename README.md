@@ -6,6 +6,8 @@ On Windows, select **Skip this screen next time** to reuse the current disc when
 
 ## Changes in v1.0.6
 
+[Release files](https://github.com/PipeKnight/sega-rally-2006/releases/tag/v1.0.6)
+
 **No more compiling while you drive.** The game moves its graphics work through many small programs. Until now many of them were compiled only when the game first needed them, often in the middle of a race. Setup now finds them on your disc and compiles them beforehand, 799 on the Japanese disc used for the tests. That takes a few minutes more. If setup cannot prepare every program, it says so and goes on, and the game compiles the rest while you play.
 
 **A failed preparation no longer holds up every start.** If the step that plays the start of the game unseen failed or was interrupted, the game tried it again before every start, for up to 20 minutes. Now it starts at once and compiles the rest while you play. Running the setup again repeats the step. Starts from RecompLauncher were not affected.
@@ -27,6 +29,26 @@ On Windows, select **Skip this screen next time** to reuse the current disc when
 **On Linux, setup deletes the old build tools** once the new ones are in place. They used to stay, about 1.5 GB each time setup had to install them again, for example after you moved the data folder.
 
 Setup builds the game once more after this update, so keep the disc image at hand. Your memory card, keys and settings stay.
+
+### Release v1.0.6
+
+Published on 1 January 2027 from `17188c2`, built in [run 53144947977](https://github.com/PipeKnight/sega-rally-2006/actions/runs/53144947977). The commits after it are not part of this version.
+
+Checked with the finished files and the Japanese disc `SLPM-66212`, on Linux with an NVIDIA card (RTX 4000 SFF Ada):
+
+- [x] Checksums, and the contents of the Linux and macOS packages and of the EXE against the commit.
+- [x] Setup from an empty folder: 799 vector programs, no place left out. The update from the public v1.0.5: memory card and keys stayed as they were, and two starts after it.
+- [x] The recorded race and a restart with the saved card: all 366 compared pictures and the whole sound are identical to v1.0.5.
+- [x] Pictures of the real window at 4x and 6x, while driving, without and with the new picture: what moves is no longer visible twice.
+- [x] The pictures and the sound of the race up to picture 15,600 against an earlier test build of this version: all 312 compared pictures and the sound are identical.
+- [x] The same race with only the new search for graphics programs: nothing was left to compile on the way.
+- [x] Auto, in TOCA Race Driver 3 with the same change: from a cold start it stayed at 2x until the compiling was over, where the old version went down to 1x at once.
+- [x] All 35 choices of the launcher settings on the graphics card, a quick save from v1.0.5, the preparation of the graphics card, and a second start while the game runs: it is refused, and the first game goes on.
+- [x] F1 with real keys, the controller and wheel tests, and closing the game while it compiles: gone after 0.4 seconds on the graphics card, all compilers ended.
+- [x] The finished EXE under Wine: its version, its disc check with the right disc and a wrong one, and the begin of the setup. A stand-in took the place of the game.
+- [ ] The speed of the clearer picture on a weak graphics card.
+- [ ] The whole setup and the game on a real Windows PC, a Steam Deck and a Mac.
+- [ ] AMD and Intel graphics cards, real controllers and wheels.
 
 ## Changes in v1.0.5
 
